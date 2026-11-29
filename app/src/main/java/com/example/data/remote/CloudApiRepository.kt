@@ -460,6 +460,196 @@ class CloudApiRepository {
             }
         }
 
+    suspend fun sendChatMessage(
+        chatConfig: com.example.data.model.ChatProviderConfig,
+        history: List<com.example.data.model.ChatMessage>,
+        userMessage: String,
+        attachedFiles: List<com.example.data.model.UploadedCodeFile> = emptyList()
+    ): ApiCallResult<String> = withContext(Dispatchers.IO) {
+        val targetUrl = chatConfig.endpointUrl.trim()
+        val combinedUserPrompt = buildString {
+            if (attachedFiles.isNotEmpty()) {
+                appendLine("### Uploaded Coding Files:")
+                attachedFiles.forEach { file ->
+                    val ext = file.fileName.substringAfterLast(".", "txt")
+                    appendLine("File: `${file.fileName}` (${file.lineCount} lines, ${file.sizeLabel})")
+                    appendLine("```$ext")
+                    appendLine(file.content.take(12_000))
+                    appendLine("```")
+                    appendLine()
+                }
+            }
+            append(userMessage.trim())
+        }
+
+        val messagesArray = JSONArray().apply {
+            if (chatConfig.systemPrompt.isNotBlank()) {
+                put(
+                    JSONObject().apply {
+                        put("role", "system")
+                        put("content", chatConfig.systemPrompt.trim())
+                    }
+                )
+            }
+            history.takeLast(10).filter { !it.isError }.forEach { msg ->
+                put(
+                    JSONObject().apply {
+                        put("role", if (msg.isUser) "user" else "assistant")
+                        put("content", msg.text)
+                    }
+                )
+            }
+            put(
+                JSONObject().apply {
+                    put("role", "user")
+                    put("content", combinedUserPrompt)
+                }
+            )
+        }
+
+        val payloadJson = JSONObject().apply {
+            if (chatConfig.modelName.isNotBlank()) {
+                put("model", chatConfig.modelName.trim())
+            }
+            put("messages", messagesArray)
+            if (chatConfig.preset == com.example.data.model.ChatPresetProvider.CUSTOM_GO) {
+                put("prompt", combinedUserPrompt)
+                put("message", combinedUserPrompt)
+            }
+        }.toString()
+
+        val prettyRequest = prettyFormatJson(payloadJson)
+        val startNanos = System.nanoTime()
+
+        val authHeader = if (
+            chatConfig.preset.isBuiltInFree &&
+            chatConfig.apiKey == chatConfig.preset.defaultFreeToken
+        ) {
+            null
+        } else {
+            buildAuthHeader(chatConfig.apiKey)
+        }
+
+        try {
+            val response = service.createItem(
+                fullUrl = targetUrl,
+                body = payloadJson.toRequestBody(jsonMediaType),
+                authorization = authHeader
+            )
+            val latencyMs = elapsedMs(startNanos)
+            val rawResponse = if (response.isSuccessful) {
+                response.body()?.string().orEmpty()
+            } else {
+                response.errorBody()?.string().orEmpty()
+            }
+            val formattedResponse = prettyFormatJson(rawResponse)
+
+            if (response.isSuccessful) {
+                val replyText = parseChatReply(rawResponse)
+                val log = buildLog(
+                    method = HttpMethod.POST,
+                    url = targetUrl,
+                    statusCode = response.code(),
+                    latencyMs = latencyMs,
+                    isSuccess = true,
+                    requestBody = prettyRequest,
+                    responseBody = formattedResponse
+                )
+                ApiCallResult(
+                    data = replyText,
+                    statusCode = response.code(),
+                    latencyMs = latencyMs,
+                    rawBody = formattedResponse,
+                    logEntry = log
+                )
+            } else {
+                val apiErr = extractErrorDetail(rawResponse)
+                    ?: "HTTP ${response.code()} ${response.message()}".trim()
+                val log = buildLog(
+                    method = HttpMethod.POST,
+                    url = targetUrl,
+                    statusCode = response.code(),
+                    latencyMs = latencyMs,
+                    isSuccess = false,
+                    requestBody = prettyRequest,
+                    responseBody = formattedResponse,
+                    errorMessage = apiErr
+                )
+                ApiCallResult(
+                    statusCode = response.code(),
+                    latencyMs = latencyMs,
+                    rawBody = formattedResponse,
+                    errorMessage = apiErr,
+                    logEntry = log
+                )
+            }
+        } catch (e: Exception) {
+            val latencyMs = elapsedMs(startNanos)
+            val err = e.localizedMessage ?: "Failed to connect to chat API"
+            val log = buildLog(
+                method = HttpMethod.POST,
+                url = targetUrl,
+                statusCode = null,
+                latencyMs = latencyMs,
+                isSuccess = false,
+                requestBody = prettyRequest,
+                errorMessage = err
+            )
+            ApiCallResult(latencyMs = latencyMs, errorMessage = err, logEntry = log)
+        }
+    }
+
+    private fun parseChatReply(rawBody: String): String {
+        val trimmed = rawBody.trim()
+        if (trimmed.isEmpty()) return "Empty response from server."
+        return try {
+            val obj = JSONObject(trimmed)
+            // 1. OpenAI / Groq / OpenRouter / Gemini compatible choices[0].message.content
+            val choices = obj.optJSONArray("choices")
+            if (choices != null && choices.length() > 0) {
+                val firstChoice = choices.optJSONObject(0)
+                val msgObj = firstChoice?.optJSONObject("message")
+                val content = msgObj?.optString("content")?.trim()
+                if (!content.isNullOrEmpty()) return content
+                val textChoice = firstChoice?.optString("text")?.trim()
+                if (!textChoice.isNullOrEmpty()) return textChoice
+            }
+            // 2. Gemini native candidates[0].content.parts[0].text
+            val candidates = obj.optJSONArray("candidates")
+            if (candidates != null && candidates.length() > 0) {
+                val parts = candidates.optJSONObject(0)
+                    ?.optJSONObject("content")
+                    ?.optJSONArray("parts")
+                val partText = parts?.optJSONObject(0)?.optString("text")?.trim()
+                if (!partText.isNullOrEmpty()) return partText
+            }
+            // 3. Custom Go backend common fields
+            val directReply = firstNonBlank(
+                obj,
+                listOf("reply", "response", "content", "message", "text", "answer", "output", "name")
+            )
+            directReply ?: obj.toString(2)
+        } catch (_: Exception) {
+            trimmed
+        }
+    }
+
+    private fun extractErrorDetail(rawBody: String): String? {
+        val trimmed = rawBody.trim()
+        if (!trimmed.startsWith("{")) return null
+        return try {
+            val obj = JSONObject(trimmed)
+            val errObj = obj.optJSONObject("error")
+            if (errObj != null) {
+                val msg = errObj.optString("message").trim()
+                if (msg.isNotEmpty()) return msg
+            }
+            firstNonBlank(obj, listOf("error", "message", "detail"))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun buildAuthHeader(token: String): String? {
         val cleaned = token.trim()
         if (cleaned.isEmpty()) return null

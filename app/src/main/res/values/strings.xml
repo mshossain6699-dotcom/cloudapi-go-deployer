@@ -185,4 +185,24 @@
     <string name="msg_deploy_triggered">Deployment triggered on %1$s</string>
     <string name="err_deploy_token_required">Please enter an API Token</string>
     <string name="err_deploy_target_required">Please enter a Service ID or App Name</string>
+
+    <!-- Chat Screen -->
+    <string name="nav_chat">Chat</string>
+    <string name="chat_title">API Chat</string>
+    <string name="chat_subtitle">Chat directly with your connected API provider</string>
+    <string name="chat_setup_btn">Provider Setup</string>
+    <string name="chat_clear_cd">Clear chat history</string>
+    <string name="chat_input_placeholder">Type a message to your API…</string>
+    <string name="chat_send_cd">Send message</string>
+    <string name="chat_empty_title">Start Chatting with Your API</string>
+    <string name="chat_empty_desc">Select your provider (OpenAI, Groq, OpenRouter, Gemini API, or Custom Go Backend), enter your API Key, and send live messages below.</string>
+    <string name="chat_provider_label">Select Provider</string>
+    <string name="chat_endpoint_label">Chat Endpoint URL</string>
+    <string name="chat_api_key_label">API Key / Bearer Token</string>
+    <string name="chat_model_label">Model Name</string>
+    <string name="chat_system_prompt_label">System Prompt (Optional)</string>
+    <string name="chat_save_config_btn">Save &amp; Start Chat</string>
+    <string name="chat_use_active_go_btn">Use My Active Go Server URL</string>
+    <string name="msg_chat_config_saved">Chat provider &amp; API key saved</string>
+    <string name="err_chat_key_required">Please configure your API Key in Provider Setup</string>
 </resources>

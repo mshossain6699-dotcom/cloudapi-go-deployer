@@ -260,3 +260,311 @@ data class DeployExecutionResult(
     val responseSummary: String,
     val timestampLabel: String
 )
+
+enum class ChatPresetProvider(
+    val displayName: String,
+    val defaultUrl: String,
+    val defaultModel: String,
+    val keyHint: String,
+    val defaultFreeToken: String = "",
+    val isBuiltInFree: Boolean = false,
+    val popularModels: List<String> = emptyList()
+) {
+    FREE_INSTANT(
+        displayName = "Free AI (Built-in)",
+        defaultUrl = "https://text.pollinations.ai/openai",
+        defaultModel = "openai",
+        keyHint = "free_cloud_token_active (Built-in)",
+        defaultFreeToken = "free_cloud_token_v1_instant",
+        isBuiltInFree = true,
+        popularModels = listOf(
+            "openai",
+            "qwen-coder",
+            "deepseek-reasoning",
+            "llama",
+            "mistral"
+        )
+    ),
+    OPENROUTER(
+        displayName = "OpenRouter",
+        defaultUrl = "https://openrouter.ai/api/v1/chat/completions",
+        defaultModel = "deepseek/deepseek-chat-v3-0324:free",
+        keyHint = "sk-or-v1-... (openrouter.ai/keys)",
+        popularModels = listOf(
+            "deepseek/deepseek-chat-v3-0324:free",
+            "deepseek/deepseek-r1:free",
+            "qwen/qwen-2.5-coder-32b-instruct:free",
+            "google/gemini-2.0-flash-exp:free",
+            "meta-llama/llama-3.3-70b-instruct:free",
+            "anthropic/claude-3.7-sonnet"
+        )
+    ),
+    GROQ(
+        displayName = "Groq",
+        defaultUrl = "https://api.groq.com/openai/v1/chat/completions",
+        defaultModel = "llama-3.3-70b-versatile",
+        keyHint = "gsk_... (console.groq.com)",
+        popularModels = listOf(
+            "llama-3.3-70b-versatile",
+            "deepseek-r1-distill-llama-70b",
+            "qwen-2.5-coder-32b",
+            "llama-3.1-8b-instant"
+        )
+    ),
+    GEMINI(
+        displayName = "Gemini API",
+        defaultUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        defaultModel = "gemini-2.5-flash",
+        keyHint = "AIza... (aistudio.google.com)",
+        popularModels = listOf(
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash"
+        )
+    ),
+    DEEPSEEK(
+        displayName = "DeepSeek",
+        defaultUrl = "https://api.deepseek.com/chat/completions",
+        defaultModel = "deepseek-chat",
+        keyHint = "sk-... (platform.deepseek.com)",
+        popularModels = listOf(
+            "deepseek-chat",
+            "deepseek-reasoner"
+        )
+    ),
+    TOGETHER(
+        displayName = "Together AI",
+        defaultUrl = "https://api.together.xyz/v1/chat/completions",
+        defaultModel = "Qwen/Qwen2.5-Coder-32B-Instruct",
+        keyHint = "tgp_v1_... (api.together.ai)",
+        popularModels = listOf(
+            "Qwen/Qwen2.5-Coder-32B-Instruct",
+            "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            "deepseek-ai/DeepSeek-R1"
+        )
+    ),
+    MISTRAL(
+        displayName = "Mistral AI",
+        defaultUrl = "https://api.mistral.ai/v1/chat/completions",
+        defaultModel = "codestral-latest",
+        keyHint = "Mistral API Key (console.mistral.ai)",
+        popularModels = listOf(
+            "codestral-latest",
+            "mistral-small-latest",
+            "mistral-large-latest"
+        )
+    ),
+    OPENAI(
+        displayName = "OpenAI",
+        defaultUrl = "https://api.openai.com/v1/chat/completions",
+        defaultModel = "gpt-4o-mini",
+        keyHint = "sk-proj-...",
+        popularModels = listOf(
+            "gpt-4o-mini",
+            "gpt-4o",
+            "o3-mini"
+        )
+    ),
+    CUSTOM_GO(
+        displayName = "Custom Go API",
+        defaultUrl = "https://your-app.onrender.com/chat",
+        defaultModel = "go-backend",
+        keyHint = "Optional Bearer Token",
+        popularModels = listOf("go-backend")
+    )
+}
+
+data class AiModelOption(
+    val id: String,
+    val displayName: String,
+    val badge: String,
+    val preset: ChatPresetProvider,
+    val modelId: String,
+    val description: String
+)
+
+object AiModelCatalog {
+    val models: List<AiModelOption> = listOf(
+        AiModelOption(
+            id = "free_gpt4o_mini",
+            displayName = "GPT-4o Mini",
+            badge = "FREE TOKEN",
+            preset = ChatPresetProvider.FREE_INSTANT,
+            modelId = "openai",
+            description = "Fast full-stack web builder, HTML/CSS/JS & general coding"
+        ),
+        AiModelOption(
+            id = "free_qwen_coder",
+            displayName = "Qwen 2.5 Coder 32B",
+            badge = "FREE TOKEN",
+            preset = ChatPresetProvider.FREE_INSTANT,
+            modelId = "qwen-coder",
+            description = "Specialized for coding file analysis, Go, React & web builds"
+        ),
+        AiModelOption(
+            id = "free_deepseek_r1",
+            displayName = "DeepSeek R1",
+            badge = "FREE TOKEN",
+            preset = ChatPresetProvider.FREE_INSTANT,
+            modelId = "deepseek-reasoning",
+            description = "Deep reasoning for architecture, debugging & complex algorithms"
+        ),
+        AiModelOption(
+            id = "free_llama_70b",
+            displayName = "Llama 3.3 70B",
+            badge = "FREE TOKEN",
+            preset = ChatPresetProvider.FREE_INSTANT,
+            modelId = "llama",
+            description = "Balanced open-weights model for live chat & web apps"
+        ),
+        AiModelOption(
+            id = "free_mistral",
+            displayName = "Mistral Small 3",
+            badge = "FREE TOKEN",
+            preset = ChatPresetProvider.FREE_INSTANT,
+            modelId = "mistral",
+            description = "Lightweight, ultra-low latency code & chat assistant"
+        ),
+        AiModelOption(
+            id = "openrouter_deepseek_v3_free",
+            displayName = "OpenRouter • DeepSeek V3",
+            badge = "OPENROUTER FREE",
+            preset = ChatPresetProvider.OPENROUTER,
+            modelId = "deepseek/deepseek-chat-v3-0324:free",
+            description = "Free-tier DeepSeek V3 via OpenRouter API key"
+        ),
+        AiModelOption(
+            id = "openrouter_deepseek_r1_free",
+            displayName = "OpenRouter • DeepSeek R1",
+            badge = "OPENROUTER FREE",
+            preset = ChatPresetProvider.OPENROUTER,
+            modelId = "deepseek/deepseek-r1:free",
+            description = "Free-tier DeepSeek R1 reasoning via OpenRouter"
+        ),
+        AiModelOption(
+            id = "openrouter_qwen_coder_free",
+            displayName = "OpenRouter • Qwen 2.5 Coder",
+            badge = "OPENROUTER FREE",
+            preset = ChatPresetProvider.OPENROUTER,
+            modelId = "qwen/qwen-2.5-coder-32b-instruct:free",
+            description = "Free-tier Qwen 2.5 Coder 32B via OpenRouter"
+        ),
+        AiModelOption(
+            id = "groq_llama_70b",
+            displayName = "Groq • Llama 3.3 70B",
+            badge = "GROQ KEY",
+            preset = ChatPresetProvider.GROQ,
+            modelId = "llama-3.3-70b-versatile",
+            description = "Ultra-fast LPU inference with your free Groq API key"
+        ),
+        AiModelOption(
+            id = "gemini_2_5_flash",
+            displayName = "Gemini 2.5 Flash",
+            badge = "GEMINI KEY",
+            preset = ChatPresetProvider.GEMINI,
+            modelId = "gemini-2.5-flash",
+            description = "Google Gemini 2.5 Flash via AI Studio free API key"
+        ),
+        AiModelOption(
+            id = "deepseek_official",
+            displayName = "DeepSeek Official V3",
+            badge = "DEEPSEEK",
+            preset = ChatPresetProvider.DEEPSEEK,
+            modelId = "deepseek-chat",
+            description = "Official DeepSeek API chat & coding completion"
+        ),
+        AiModelOption(
+            id = "together_qwen_coder",
+            displayName = "Together • Qwen Coder 32B",
+            badge = "TOGETHER AI",
+            preset = ChatPresetProvider.TOGETHER,
+            modelId = "Qwen/Qwen2.5-Coder-32B-Instruct",
+            description = "Together AI hosted Qwen 2.5 Coder 32B"
+        ),
+        AiModelOption(
+            id = "mistral_codestral",
+            displayName = "Mistral • Codestral",
+            badge = "MISTRAL AI",
+            preset = ChatPresetProvider.MISTRAL,
+            modelId = "codestral-latest",
+            description = "Mistral's specialized code generation model"
+        )
+    )
+
+    fun labelForModel(modelId: String, preset: ChatPresetProvider): String {
+        val match = models.firstOrNull {
+            it.modelId.equals(modelId, ignoreCase = true) && it.preset == preset
+        } ?: models.firstOrNull {
+            it.modelId.equals(modelId, ignoreCase = true)
+        }
+        return match?.displayName ?: modelId.substringAfterLast("/")
+    }
+}
+
+data class UploadedCodeFile(
+    val id: String,
+    val fileName: String,
+    val content: String,
+    val lineCount: Int,
+    val sizeLabel: String
+)
+
+data class ChatSession(
+    val id: String,
+    val title: String,
+    val providerName: String,
+    val modelName: String,
+    val updatedAtLabel: String,
+    val messages: List<ChatMessage>
+)
+
+data class ChatProviderConfig(
+    val preset: ChatPresetProvider = ChatPresetProvider.FREE_INSTANT,
+    val endpointUrl: String = ChatPresetProvider.FREE_INSTANT.defaultUrl,
+    val apiKey: String = ChatPresetProvider.FREE_INSTANT.defaultFreeToken,
+    val modelName: String = ChatPresetProvider.FREE_INSTANT.defaultModel,
+    val systemPrompt: String = "You are an expert Full-Stack Web Builder and Coding Assistant. When asked to build a web app or UI, output a complete, self-contained HTML5 document with embedded CSS and JavaScript inside an ```html code block so the user can preview it live. When analyzing uploaded code files, provide clear explanations and production-ready code."
+) {
+    val isConfigured: Boolean
+        get() = endpointUrl.isNotBlank() &&
+            (preset.isBuiltInFree || preset == ChatPresetProvider.CUSTOM_GO || apiKey.isNotBlank())
+
+    val activeModelDisplayName: String
+        get() = AiModelCatalog.labelForModel(modelName, preset)
+}
+
+data class ChatMessage(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val timestampLabel: String,
+    val latencyMs: Long? = null,
+    val isError: Boolean = false,
+    val modelBadge: String = "",
+    val attachedFiles: List<UploadedCodeFile> = emptyList()
+) {
+    val extractedHtmlPreview: String?
+        get() {
+            if (isUser) return null
+            val fencedRegex = Regex("```(?:html|HTML)\\s*([\\s\\S]*?)```")
+            val match = fencedRegex.find(text)
+            if (match != null) {
+                val candidate = match.groupValues[1].trim()
+                if (candidate.contains("<") && candidate.contains(">")) {
+                    return candidate
+                }
+            }
+            if (text.contains("<!DOCTYPE html", ignoreCase = true) ||
+                text.contains("<html", ignoreCase = true)
+            ) {
+                val startIdx = text.indexOf("<!DOCTYPE html", ignoreCase = true)
+                    .takeIf { it >= 0 }
+                    ?: text.indexOf("<html", ignoreCase = true)
+                val endIdx = text.lastIndexOf("</html>", ignoreCase = true)
+                if (startIdx >= 0 && endIdx > startIdx) {
+                    return text.substring(startIdx, endIdx + 7).trim()
+                }
+            }
+            return null
+        }
+}

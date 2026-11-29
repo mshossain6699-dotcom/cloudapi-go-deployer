@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.outlined.Terminal
@@ -50,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -115,27 +117,54 @@ fun AtmosphereBackground(
     }
 }
 
+val LocalOpenDrawerMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun SmartBrandTopBar(
     isDarkTheme: Boolean,
     connectionStatus: ConnectionStatus,
     onToggleTheme: () -> Unit,
+    onOpenMenu: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val semantic = LocalSemanticApiColors.current
+    val openMenuAction = onOpenMenu ?: LocalOpenDrawerMenu.current
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (openMenuAction != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, semantic.subtleBorder),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    IconButton(
+                        onClick = openMenuAction,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("top_left_menu_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = "Open Menu",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
             Surface(
                 color = MaterialTheme.colorScheme.primary,
                 shape = RoundedCornerShape(12.dp),
@@ -168,7 +197,7 @@ fun SmartBrandTopBar(
                     is ConnectionStatus.Connected -> "${if (connectionStatus.isHttps) "HTTPS" else "HTTP"} • ${connectionStatus.latencyMs}ms"
                     is ConnectionStatus.Checking -> stringResource(R.string.status_checking)
                     is ConnectionStatus.Error -> stringResource(R.string.status_error)
-                    is ConnectionStatus.NotConfigured -> "REST API Workspace"
+                    is ConnectionStatus.NotConfigured -> "AI Chat • Web Build • Coding"
                 }
                 Text(
                     text = subtitleText,
@@ -268,7 +297,7 @@ fun FloatingPillNavBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.97f),
@@ -284,8 +313,8 @@ fun FloatingPillNavBar(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
                 AppDestination.entries.forEach { dest ->
                     val selected = dest == currentDestination
@@ -314,7 +343,7 @@ fun FloatingPillNavBar(
                             .background(pillColor)
                             .clickable { onSelect(dest) }
                             .minimumInteractiveComponentSize()
-                            .padding(horizontal = if (selected) 18.dp else 14.dp, vertical = 10.dp)
+                            .padding(horizontal = if (selected) 14.dp else 10.dp, vertical = 10.dp)
                             .testTag("nav_${dest.routeId}")
                     ) {
                         Icon(
@@ -324,7 +353,7 @@ fun FloatingPillNavBar(
                             modifier = Modifier.size(20.dp)
                         )
                         if (selected) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = stringResource(dest.labelRes),
                                 color = contentColor,

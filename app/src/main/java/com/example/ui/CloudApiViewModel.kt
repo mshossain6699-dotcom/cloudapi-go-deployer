@@ -6,8 +6,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.local.AppPreferencesRepository
+import com.example.data.model.AiModelOption
 import com.example.data.model.ApiConfig
 import com.example.data.model.ApiItem
+import com.example.data.model.ChatMessage
+import com.example.data.model.ChatPresetProvider
+import com.example.data.model.ChatProviderConfig
+import com.example.data.model.ChatSession
 import com.example.data.model.CloudDeploymentConfig
 import com.example.data.model.CloudProvider
 import com.example.data.model.ConnectionStatus
@@ -19,6 +24,7 @@ import com.example.data.model.HttpLogEntry
 import com.example.data.model.ItemsUiState
 import com.example.data.model.ProbeResult
 import com.example.data.model.ProjectFilter
+import com.example.data.model.UploadedCodeFile
 import com.example.data.remote.CloudApiRepository
 import com.example.data.remote.UrlValidationResult
 import java.util.UUID
@@ -59,7 +65,14 @@ data class CloudApiUiState(
     val pingingProjectId: String? = null,
     val deploymentConfig: CloudDeploymentConfig = CloudDeploymentConfig(),
     val isDeploying: Boolean = false,
-    val deployResult: DeployExecutionResult? = null
+    val deployResult: DeployExecutionResult? = null,
+    val chatConfig: ChatProviderConfig = ChatProviderConfig(),
+    val providerKeys: Map<String, String> = emptyMap(),
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val chatSessions: List<ChatSession> = emptyList(),
+    val activeSessionId: String? = null,
+    val uploadedFiles: List<UploadedCodeFile> = emptyList(),
+    val isChatSending: Boolean = false
 )
 
 class CloudApiViewModel(application: Application) : AndroidViewModel(application) {
@@ -131,6 +144,38 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             preferencesRepository.deploymentConfigFlow.collect { deployCfg ->
                 _uiState.update { it.copy(deploymentConfig = deployCfg) }
+            }
+        }
+
+        viewModelScope.launch {
+            preferencesRepository.chatConfigFlow.collect { chatCfg ->
+                _uiState.update { it.copy(chatConfig = chatCfg) }
+            }
+        }
+
+        viewModelScope.launch {
+            preferencesRepository.providerKeysFlow.collect { keys ->
+                _uiState.update { it.copy(providerKeys = keys) }
+            }
+        }
+
+        viewModelScope.launch {
+            preferencesRepository.chatSessionsFlow.collect { sessions ->
+                _uiState.update { current ->
+                    val shouldRestoreLatest = current.activeSessionId == null &&
+                        current.chatMessages.isEmpty() &&
+                        sessions.isNotEmpty()
+                    if (shouldRestoreLatest) {
+                        val latest = sessions.first()
+                        current.copy(
+                            chatSessions = sessions,
+                            activeSessionId = latest.id,
+                            chatMessages = latest.messages
+                        )
+                    } else {
+                        current.copy(chatSessions = sessions)
+                    }
+                }
             }
         }
     }
@@ -658,6 +703,263 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         }
+    }
+
+    fun saveChatProviderConfig(
+        preset: ChatPresetProvider,
+        endpointUrl: String,
+        apiKey: String,
+        modelName: String,
+        systemPrompt: String
+    ): Boolean {
+        val cleanedUrl = endpointUrl.trim()
+        when (apiRepository.validateUrl(cleanedUrl)) {
+            is UrlValidationResult.InvalidFormat -> {
+                _uiState.update {
+                    it.copy(feedback = UiFeedback(messageRes = R.string.err_invalid_url))
+                }
+                return false
+            }
+            is UrlValidationResult.CleartextNotAllowed -> {
+                _uiState.update {
+                    it.copy(feedback = UiFeedback(messageRes = R.string.err_cleartext_blocked))
+                }
+                return false
+            }
+            is UrlValidationResult.Valid -> Unit
+        }
+
+        viewModelScope.launch {
+            preferencesRepository.saveChatConfig(
+                preset = preset,
+                endpointUrl = cleanedUrl,
+                apiKey = apiKey,
+                modelName = modelName,
+                systemPrompt = systemPrompt
+            )
+            _uiState.update {
+                it.copy(feedback = UiFeedback(messageRes = R.string.msg_chat_config_saved))
+            }
+        }
+        return true
+    }
+
+    fun selectModelOption(option: AiModelOption) {
+        val currentCfg = _uiState.value.chatConfig
+        val savedKeys = _uiState.value.providerKeys
+        val nextKey = when {
+            option.preset.isBuiltInFree -> option.preset.defaultFreeToken
+            currentCfg.preset == option.preset && currentCfg.apiKey.isNotBlank() -> currentCfg.apiKey
+            !savedKeys[option.preset.name].isNullOrBlank() -> savedKeys[option.preset.name].orEmpty()
+            else -> ""
+        }
+        viewModelScope.launch {
+            preferencesRepository.saveChatConfig(
+                preset = option.preset,
+                endpointUrl = option.preset.defaultUrl,
+                apiKey = nextKey,
+                modelName = option.modelId,
+                systemPrompt = currentCfg.systemPrompt
+            )
+            _uiState.update {
+                it.copy(
+                    feedback = UiFeedback(
+                        rawMessage = "Model switched to ${option.displayName}"
+                    )
+                )
+            }
+        }
+    }
+
+    fun attachCodeFile(fileName: String, content: String) {
+        val cleanedContent = content.trimEnd()
+        if (cleanedContent.isBlank()) {
+            _uiState.update {
+                it.copy(feedback = UiFeedback(rawMessage = "Selected file is empty"))
+            }
+            return
+        }
+        val lines = cleanedContent.lines().size.coerceAtLeast(1)
+        val byteLen = cleanedContent.toByteArray(Charsets.UTF_8).size
+        val sizeLabel = if (byteLen >= 1024) {
+            String.format(Locale.US, "%.1f KB", byteLen / 1024.0)
+        } else {
+            "$byteLen B"
+        }
+        val uploaded = UploadedCodeFile(
+            id = UUID.randomUUID().toString(),
+            fileName = fileName.ifBlank { "code_snippet.txt" },
+            content = cleanedContent,
+            lineCount = lines,
+            sizeLabel = sizeLabel
+        )
+        _uiState.update { current ->
+            current.copy(
+                uploadedFiles = (current.uploadedFiles.filterNot { it.fileName == uploaded.fileName } + uploaded).take(5),
+                feedback = UiFeedback(rawMessage = "Uploaded ${uploaded.fileName} ($lines lines)")
+            )
+        }
+    }
+
+    fun removeAttachedFile(fileId: String) {
+        _uiState.update { current ->
+            current.copy(uploadedFiles = current.uploadedFiles.filterNot { it.id == fileId })
+        }
+    }
+
+    fun sendChatMessage(promptText: String) {
+        val filesToSend = _uiState.value.uploadedFiles
+        val cleanedPrompt = promptText.trim().ifBlank {
+            if (filesToSend.isNotEmpty()) {
+                "Analyze the uploaded coding file(s), check for improvements, and generate updated production code."
+            } else {
+                ""
+            }
+        }
+        if (cleanedPrompt.isEmpty() || _uiState.value.isChatSending) return
+
+        val chatConfig = _uiState.value.chatConfig
+        if (!chatConfig.isConfigured) {
+            _uiState.update {
+                it.copy(feedback = UiFeedback(messageRes = R.string.err_chat_key_required))
+            }
+            return
+        }
+
+        val nowLabel = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+        val userMsg = ChatMessage(
+            id = UUID.randomUUID().toString(),
+            isUser = true,
+            text = cleanedPrompt,
+            timestampLabel = nowLabel,
+            modelBadge = chatConfig.activeModelDisplayName,
+            attachedFiles = filesToSend
+        )
+        val historyBefore = _uiState.value.chatMessages
+        val sessionId = _uiState.value.activeSessionId ?: UUID.randomUUID().toString()
+        val messagesWithUser = historyBefore + userMsg
+
+        _uiState.update { current ->
+            current.copy(
+                activeSessionId = sessionId,
+                chatMessages = messagesWithUser,
+                uploadedFiles = emptyList(),
+                isChatSending = true
+            )
+        }
+        persistSessionToHistory(sessionId, messagesWithUser, chatConfig)
+
+        viewModelScope.launch {
+            val result = apiRepository.sendChatMessage(
+                chatConfig = chatConfig,
+                history = historyBefore,
+                userMessage = cleanedPrompt,
+                attachedFiles = filesToSend
+            )
+            val replyTime = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+            val assistantMsg = if (result.isSuccess) {
+                ChatMessage(
+                    id = UUID.randomUUID().toString(),
+                    isUser = false,
+                    text = result.data.orEmpty().ifBlank { "OK" },
+                    timestampLabel = replyTime,
+                    latencyMs = result.latencyMs,
+                    isError = false,
+                    modelBadge = chatConfig.activeModelDisplayName
+                )
+            } else {
+                ChatMessage(
+                    id = UUID.randomUUID().toString(),
+                    isUser = false,
+                    text = result.errorMessage ?: "Request failed",
+                    timestampLabel = replyTime,
+                    latencyMs = result.latencyMs,
+                    isError = true,
+                    modelBadge = chatConfig.activeModelDisplayName
+                )
+            }
+
+            val updatedMessages = _uiState.value.chatMessages + assistantMsg
+            _uiState.update { current ->
+                current.copy(
+                    isChatSending = false,
+                    chatMessages = updatedMessages,
+                    httpLogs = (listOf(result.logEntry) + current.httpLogs).take(40)
+                )
+            }
+            persistSessionToHistory(sessionId, updatedMessages, chatConfig)
+        }
+    }
+
+    private fun persistSessionToHistory(
+        sessionId: String,
+        messages: List<ChatMessage>,
+        chatConfig: ChatProviderConfig
+    ) {
+        if (messages.isEmpty()) return
+        val firstUserMsg = messages.firstOrNull { it.isUser }
+        val autoTitle = when {
+            firstUserMsg?.attachedFiles?.isNotEmpty() == true ->
+                "📎 ${firstUserMsg.attachedFiles.first().fileName} • ${firstUserMsg.text.take(28)}"
+            firstUserMsg != null ->
+                firstUserMsg.text.lines().first().take(42)
+            else ->
+                "Chat Session"
+        }
+        val stamp = SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date())
+        val updatedSession = ChatSession(
+            id = sessionId,
+            title = autoTitle,
+            providerName = chatConfig.preset.displayName,
+            modelName = chatConfig.activeModelDisplayName,
+            updatedAtLabel = stamp,
+            messages = messages
+        )
+        val existing = _uiState.value.chatSessions.filterNot { it.id == sessionId }
+        val nextSessions = (listOf(updatedSession) + existing).take(30)
+        _uiState.update { it.copy(chatSessions = nextSessions) }
+        viewModelScope.launch {
+            preferencesRepository.saveChatSessions(nextSessions)
+        }
+    }
+
+    fun startNewChatSession() {
+        _uiState.update {
+            it.copy(
+                activeSessionId = UUID.randomUUID().toString(),
+                chatMessages = emptyList(),
+                uploadedFiles = emptyList()
+            )
+        }
+    }
+
+    fun loadChatSession(session: ChatSession) {
+        _uiState.update {
+            it.copy(
+                activeSessionId = session.id,
+                chatMessages = session.messages,
+                uploadedFiles = emptyList()
+            )
+        }
+    }
+
+    fun deleteChatSession(sessionId: String) {
+        val remaining = _uiState.value.chatSessions.filterNot { it.id == sessionId }
+        val isDeletingActive = _uiState.value.activeSessionId == sessionId
+        _uiState.update { current ->
+            current.copy(
+                chatSessions = remaining,
+                activeSessionId = if (isDeletingActive) remaining.firstOrNull()?.id else current.activeSessionId,
+                chatMessages = if (isDeletingActive) remaining.firstOrNull()?.messages.orEmpty() else current.chatMessages
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.saveChatSessions(remaining)
+        }
+    }
+
+    fun clearChatHistory() {
+        startNewChatSession()
     }
 
     fun showCopiedFeedback(label: String) {
