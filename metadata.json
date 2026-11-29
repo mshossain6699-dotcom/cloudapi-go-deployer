@@ -1,0 +1,6 @@
+{
+  "name": "CloudAPI",
+  "description": "Go-Backend ও Docker ক্লাউড সার্ভারের (Render, Fly.io, Railway) জন্য রিয়েল-টাইম REST API আইটেম ম্যানেজার ও ডিপ্লয় গাইড",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
