@@ -122,7 +122,7 @@ class CloudApiRepository {
                 }
             } catch (e: IOException) {
                 val latencyMs = elapsedMs(startNanos)
-                val err = e.localizedMessage ?: "নেটওয়ার্ক সংযোগ বিচ্ছিন্ন হয়েছে"
+                val err = e.localizedMessage ?: "Network connection failed"
                 val log = buildLog(
                     method = HttpMethod.GET,
                     url = targetUrl,
@@ -134,7 +134,7 @@ class CloudApiRepository {
                 ApiCallResult(latencyMs = latencyMs, errorMessage = err, logEntry = log)
             } catch (e: Exception) {
                 val latencyMs = elapsedMs(startNanos)
-                val err = e.localizedMessage ?: "অজানা ত্রুটি ঘটেছে"
+                val err = e.localizedMessage ?: "Unexpected error occurred"
                 val log = buildLog(
                     method = HttpMethod.GET,
                     url = targetUrl,
@@ -215,7 +215,7 @@ class CloudApiRepository {
             }
         } catch (e: Exception) {
             val latencyMs = elapsedMs(startNanos)
-            val err = e.localizedMessage ?: "আইটেম পাঠানো সম্ভব হয়নি"
+            val err = e.localizedMessage ?: "Failed to create item"
             val log = buildLog(
                 method = HttpMethod.POST,
                 url = targetUrl,
@@ -286,7 +286,7 @@ class CloudApiRepository {
             }
         } catch (e: Exception) {
             val latencyMs = elapsedMs(startNanos)
-            val err = e.localizedMessage ?: "আইটেম মুছতে ব্যর্থ হয়েছে"
+            val err = e.localizedMessage ?: "Failed to delete item"
             val log = buildLog(
                 method = HttpMethod.DELETE,
                 url = targetUrl,

@@ -53,7 +53,7 @@ data class CloudApiUiState(
     val probeResult: ProbeResult? = null,
     val urlInputErrorRes: Int? = null,
     val feedback: UiFeedback? = null,
-    val isDarkTheme: Boolean = true,
+    val isDarkTheme: Boolean = false,
     val projects: List<GoBackendProject> = emptyList(),
     val projectFilter: ProjectFilter = ProjectFilter.ALL,
     val pingingProjectId: String? = null,

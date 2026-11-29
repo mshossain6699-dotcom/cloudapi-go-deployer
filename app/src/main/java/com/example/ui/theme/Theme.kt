@@ -40,13 +40,13 @@ private val LightSemanticColors = SemanticApiColors(
     deleteFg = RoseSmart,
     liveBg = EmeraldSmartBg,
     liveFg = EmeraldSmart,
-    codeSurface = Color(0xFF0F172A),
-    codeHeader = Color(0xFF1E293B),
+    codeSurface = Color(0xFF042F24),
+    codeHeader = Color(0xFF064E3B),
     subtleBorder = SmartLightBorder,
     heroCardBg = DeepInkCard,
     heroCardElevated = DeepInkCardElevated,
-    heroCardOnText = Color(0xFFF8FAFC),
-    heroCardMutedText = Color(0xFF94A3B8)
+    heroCardOnText = Color(0xFFF0FDF4),
+    heroCardMutedText = Color(0xFFA7F3D0)
 )
 
 private val DarkSemanticColors = SemanticApiColors(
@@ -58,16 +58,16 @@ private val DarkSemanticColors = SemanticApiColors(
     deleteFg = RoseDark,
     liveBg = EmeraldDarkBg,
     liveFg = EmeraldDark,
-    codeSurface = Color(0xFF05070B),
-    codeHeader = Color(0xFF0E121B),
+    codeSurface = Color(0xFF02100B),
+    codeHeader = Color(0xFF06261B),
     subtleBorder = GraphiteBorder,
-    heroCardBg = Color(0xFF0B0F17),
-    heroCardElevated = Color(0xFF151B28),
-    heroCardOnText = Color(0xFFF8FAFC),
-    heroCardMutedText = Color(0xFF94A3B8)
+    heroCardBg = Color(0xFF063A2B),
+    heroCardElevated = Color(0xFF047857),
+    heroCardOnText = Color(0xFFF0FDF4),
+    heroCardMutedText = Color(0xFFA7F3D0)
 )
 
-val LocalSemanticApiColors = staticCompositionLocalOf { DarkSemanticColors }
+val LocalSemanticApiColors = staticCompositionLocalOf { LightSemanticColors }
 
 private val SmartLightColorScheme = lightColorScheme(
     primary = RoyalIndigoVibrant,
@@ -142,7 +142,7 @@ val CloudApiShapes = Shapes(
 
 @Composable
 fun CloudApiTheme(
-    darkTheme: Boolean = true,
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) SmartDarkColorScheme else SmartLightColorScheme

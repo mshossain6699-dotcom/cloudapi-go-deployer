@@ -2,126 +2,126 @@
     <string name="app_name">CloudAPI</string>
 
     <!-- Navigation -->
-    <string name="nav_items">আইটেম</string>
-    <string name="nav_server">সার্ভার ও API</string>
-    <string name="nav_deploy">ডিপ্লয় গাইড</string>
+    <string name="nav_items">Items</string>
+    <string name="nav_server">Server &amp; API</string>
+    <string name="nav_deploy">Deploy Guide</string>
 
     <!-- Items Screen -->
-    <string name="items_title">রিয়েল-টাইম আইটেম</string>
-    <string name="items_subtitle">Go-Backend REST API ক্লায়েন্ট</string>
-    <string name="items_add_fab">নতুন আইটেম</string>
-    <string name="items_refresh_cd">আইটেম রিফ্রেশ করুন</string>
-    <string name="items_auto_sync">অটো-সিঙ্ক</string>
-    <string name="items_auto_sync_on">লাইভ ৫সে.</string>
-    <string name="items_search_placeholder">আইটেম খুঁজুন…</string>
-    <string name="items_clear_search_cd">অনুসন্ধান মুছুন</string>
-    <string name="items_count_label">মোট %1$dটি আইটেম</string>
-    <string name="items_delete_cd">আইটেম মুছুন</string>
-    <string name="items_empty_title">সার্ভারে কোনো আইটেম নেই</string>
-    <string name="items_empty_desc">POST /items কল করে প্রথম আইটেমটি আপনার ক্লাউড সার্ভারে যুক্ত করুন।</string>
-    <string name="items_search_empty">কোনো মিল পাওয়া যায়নি</string>
-    <string name="items_loading">GET /items থেকে ডেটা লোড হচ্ছে…</string>
-    <string name="items_retry">আবার চেষ্টা করুন</string>
-    <string name="items_configure_server">সার্ভার সেটআপ করুন</string>
+    <string name="items_title">Real-Time Items</string>
+    <string name="items_subtitle">Go-Backend REST API Client</string>
+    <string name="items_add_fab">New Item</string>
+    <string name="items_refresh_cd">Refresh items</string>
+    <string name="items_auto_sync">Auto-Sync</string>
+    <string name="items_auto_sync_on">Live 5s</string>
+    <string name="items_search_placeholder">Search items…</string>
+    <string name="items_clear_search_cd">Clear search</string>
+    <string name="items_count_label">%1$d total items</string>
+    <string name="items_delete_cd">Delete item</string>
+    <string name="items_empty_title">No Items on Server</string>
+    <string name="items_empty_desc">Call POST /items to create your first item on the cloud server.</string>
+    <string name="items_search_empty">No matching items found</string>
+    <string name="items_loading">Loading data from GET /items…</string>
+    <string name="items_retry">Retry</string>
+    <string name="items_configure_server">Configure Server</string>
 
     <!-- Onboarding / Setup Card -->
-    <string name="setup_hero_cd">ক্লাউড সার্ভার সংযোগ চিত্র</string>
-    <string name="setup_title">আপনার Go-Backend সংযুক্ত করুন</string>
-    <string name="setup_subtitle">Render, Fly.io বা Railway-এ ডিপ্লয় করা HTTPS URL দিন এবং রিয়েল-টাইমে GET /items ও POST /items পরিচালনা করুন।</string>
+    <string name="setup_hero_cd">Cloud server connection illustration</string>
+    <string name="setup_title">Connect Your Go-Backend</string>
+    <string name="setup_subtitle">Enter your HTTPS URL deployed on Render, Fly.io, or Railway to manage GET /items and POST /items in real time.</string>
     <string name="setup_url_label">API Base URL (HTTPS)</string>
     <string name="setup_url_placeholder">https://your-app.onrender.com</string>
-    <string name="setup_connect_btn">সংযোগ করুন ও লোড করুন</string>
-    <string name="setup_view_guide_btn">ডিপ্লয় গাইড ও Go কোড দেখুন</string>
-    <string name="setup_quick_hosts">ক্লাউড টেমপ্লেট</string>
+    <string name="setup_connect_btn">Connect &amp; Load</string>
+    <string name="setup_view_guide_btn">View Deploy Guide &amp; Go Code</string>
+    <string name="setup_quick_hosts">Cloud Templates</string>
 
     <!-- Add / Delete Dialogs -->
-    <string name="dialog_add_title">নতুন আইটেম যোগ করুন</string>
+    <string name="dialog_add_title">Add New Item</string>
     <string name="dialog_add_endpoint_hint">POST %1$s</string>
-    <string name="dialog_add_name_label">আইটেমের নাম *</string>
-    <string name="dialog_add_name_placeholder">যেমন: Docker ইমেজ বিল্ড</string>
-    <string name="dialog_add_desc_label">বিবরণ (ঐচ্ছিক)</string>
-    <string name="dialog_add_desc_placeholder">অতিরিক্ত নোট বা তথ্য লিখুন…</string>
-    <string name="dialog_add_submit">POST পাঠান</string>
-    <string name="dialog_cancel">বাতিল</string>
-    <string name="dialog_delete_title">আইটেম মুছে ফেলবেন?</string>
-    <string name="dialog_delete_body">সার্ভারে DELETE %1$s/%2$s রিকোয়েস্ট পাঠানো হবে।</string>
-    <string name="dialog_delete_confirm">মুছুন</string>
+    <string name="dialog_add_name_label">Item Name *</string>
+    <string name="dialog_add_name_placeholder">e.g. Build Docker Image</string>
+    <string name="dialog_add_desc_label">Description (Optional)</string>
+    <string name="dialog_add_desc_placeholder">Add notes or details…</string>
+    <string name="dialog_add_submit">Send POST</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_delete_title">Delete Item?</string>
+    <string name="dialog_delete_body">This will send a DELETE %1$s/%2$s request to your server.</string>
+    <string name="dialog_delete_confirm">Delete</string>
 
     <!-- Connection Status -->
-    <string name="status_not_configured">URL সেট করা হয়নি</string>
-    <string name="status_checking">সংযোগ যাচাই হচ্ছে…</string>
-    <string name="status_https_connected">HTTPS সক্রিয়</string>
-    <string name="status_http_connected">লোকাল HTTP</string>
-    <string name="status_error">সংযোগ ব্যর্থ</string>
+    <string name="status_not_configured">URL Not Set</string>
+    <string name="status_checking">Checking connection…</string>
+    <string name="status_https_connected">HTTPS Active</string>
+    <string name="status_http_connected">Local HTTP</string>
+    <string name="status_error">Connection Failed</string>
     <string name="status_latency_ms">%1$d ms</string>
 
     <!-- Server Config Screen -->
-    <string name="server_title">API কনফিগারেশন (C1)</string>
-    <string name="server_subtitle">HTTPS ডোমেইন, এন্ডপয়েন্ট ও লাইভ HTTP লগ</string>
-    <string name="server_endpoint_label">Items এন্ডপয়েন্ট পাথ</string>
+    <string name="server_title">API Configuration (C1)</string>
+    <string name="server_subtitle">HTTPS Domain, Endpoint &amp; Live HTTP Logs</string>
+    <string name="server_endpoint_label">Items Endpoint Path</string>
     <string name="server_endpoint_placeholder">/items</string>
-    <string name="server_token_label">Bearer Token (ঐচ্ছিক)</string>
-    <string name="server_token_placeholder">সার্ভার সুরক্ষিত থাকলে টোকেন দিন</string>
-    <string name="server_https_note">প্রোডাকশনে Render / Fly.io / Railway-এর https:// URL ব্যবহার করুন। লোকাল টেস্টে http://10.0.2.2:8080 সমর্থিত।</string>
-    <string name="server_save_btn">সেভ করুন</string>
-    <string name="server_test_btn">GET টেস্ট করুন</string>
-    <string name="server_probe_result_title">লাইভ সার্ভার রেসপন্স</string>
-    <string name="server_logs_title">HTTP রিকোয়েস্ট ইন্সপেক্টর</string>
-    <string name="server_logs_clear">লগ মুছুন</string>
-    <string name="server_logs_empty">এখনও কোনো API রিকোয়েস্ট পাঠানো হয়নি। উপরে টেস্ট বাটন চাপুন অথবা আইটেম ট্যাব থেকে কল করুন।</string>
-    <string name="server_toggle_token_cd">টোকেন দেখান বা লুকান</string>
+    <string name="server_token_label">Bearer Token (Optional)</string>
+    <string name="server_token_placeholder">Enter token if server requires auth</string>
+    <string name="server_https_note">Use an https:// URL from Render, Fly.io, or Railway in production. Local testing supports http://10.0.2.2:8080.</string>
+    <string name="server_save_btn">Save Config</string>
+    <string name="server_test_btn">Test GET</string>
+    <string name="server_probe_result_title">Live Server Response</string>
+    <string name="server_logs_title">HTTP Request Inspector</string>
+    <string name="server_logs_clear">Clear Logs</string>
+    <string name="server_logs_empty">No API requests sent yet. Tap Test GET above or make requests from the Items tab.</string>
+    <string name="server_toggle_token_cd">Toggle token visibility</string>
 
     <!-- Deploy Guide Screen -->
-    <string name="deploy_title">ক্লাউড ডিপ্লয় পাইপলাইন</string>
+    <string name="deploy_title">Cloud Deploy Pipeline</string>
     <string name="deploy_subtitle">Go-Backend → Docker → Render / Fly.io / Railway → HTTPS</string>
-    <string name="deploy_hero_cd">ডকার ও ক্লাউড ডিপ্লয়মেন্ট ব্যানার</string>
-    <string name="deploy_progress_label">%1$d / %2$d ধাপ সম্পন্ন</string>
-    <string name="deploy_checklist_title">ধাপে ধাপে ডিপ্লয় চেকলিস্ট</string>
-    <string name="deploy_templates_title">রেডি-টু-ডিপ্লয় ব্যাকএন্ড কোড</string>
-    <string name="deploy_templates_subtitle">ল্যাপটপ ছাড়াই গিটহাব ও ক্লাউডে ডিপ্লয় করার জন্য কপি করুন</string>
-    <string name="deploy_copy_btn">কপি করুন</string>
-    <string name="deploy_copied_msg">%1$s ক্লিপবোর্ডে কপি করা হয়েছে</string>
-    <string name="deploy_summary_title">সারসংক্ষেপ ওয়ার্কফ্লো</string>
-    <string name="deploy_summary_body">Go-Backend → Docker-image → Render/Fly.io/Railway-এ ডিপ্লয় → HTTPS সক্রিয়। এরপর এই অ্যাপ থেকে GET /items, POST /items ও DELETE কল করে ডেটা রিয়েল-টাইমে আপডেট করুন।</string>
+    <string name="deploy_hero_cd">Docker and cloud deployment banner</string>
+    <string name="deploy_progress_label">%1$d / %2$d steps completed</string>
+    <string name="deploy_checklist_title">Step-by-Step Deploy Checklist</string>
+    <string name="deploy_templates_title">Ready-to-Deploy Backend Code</string>
+    <string name="deploy_templates_subtitle">Copy and deploy directly to GitHub and the cloud</string>
+    <string name="deploy_copy_btn">Copy</string>
+    <string name="deploy_copied_msg">%1$s copied to clipboard</string>
+    <string name="deploy_summary_title">Workflow Summary</string>
+    <string name="deploy_summary_body">Go-Backend → Docker image → Deploy on Render / Fly.io / Railway → HTTPS enabled. Then call GET /items, POST /items, and DELETE from this app to update data in real time.</string>
 
     <!-- Deploy Steps -->
-    <string name="step_b_title">Docker Image তৈরি (docker build)</string>
-    <string name="step_b_desc">নিচের main.go ও Dockerfile ব্যবহার করে Go-Backend-এর হালকা Alpine Docker ইমেজ তৈরি করুন।</string>
-    <string name="step_b1_title">Render / Fly.io / Railway-এ ডিপ্লয়</string>
-    <string name="step_b1_desc">“Deploy Docker Image” বা GitHub রিপো যুক্ত করে ক্লাউড-সার্ভার চালু করুন—স্বয়ংক্রিয় HTTPS সক্রিয় হবে।</string>
-    <string name="step_c_title">API এন্ডপয়েন্ট যাচাই</string>
-    <string name="step_c_desc">GET /items, POST /items ও DELETE /items/{id} সঠিকভাবে JSON রেসপন্স দিচ্ছে কিনা যাচাই করুন।</string>
-    <string name="step_c1_title">API-URL পরিবর্তন (HTTPS ডোমেইন)</string>
-    <string name="step_c1_desc">সার্ভার ও API ট্যাবে আপনার Render / Fly.io / Railway-এর https://your-domain.com URL সেট করুন।</string>
-    <string name="step_d_title">Android APK বিল্ড ও ব্যবহার</string>
-    <string name="step_d_desc">APK ডাউনলোড করে আপনার Android ডিভাইসে ইনস্টল করুন এবং রিয়েল-টাইমে আইটেম পরিচালনা করুন।</string>
+    <string name="step_b_title">Build Docker Image (docker build)</string>
+    <string name="step_b_desc">Build a lightweight Alpine Docker image for your Go backend using the main.go and Dockerfile templates below.</string>
+    <string name="step_b1_title">Deploy on Render / Fly.io / Railway</string>
+    <string name="step_b1_desc">Select “Deploy Docker Image” or connect your GitHub repository to launch your cloud server with automatic HTTPS.</string>
+    <string name="step_c_title">Verify API Endpoints</string>
+    <string name="step_c_desc">Confirm that GET /items, POST /items, and DELETE /items/{id} return valid JSON responses.</string>
+    <string name="step_c1_title">Set API URL (HTTPS Domain)</string>
+    <string name="step_c1_desc">Configure your https://your-domain.com URL from Render, Fly.io, or Railway in the Server &amp; API tab.</string>
+    <string name="step_d_title">Build &amp; Install Android APK</string>
+    <string name="step_d_desc">Download and install the Android APK on your device to manage items in real time.</string>
 
     <!-- Feedback / Errors -->
-    <string name="msg_config_saved">API কনফিগারেশন সেভ হয়েছে</string>
-    <string name="msg_item_created">নতুন আইটেম সার্ভারে যুক্ত হয়েছে</string>
-    <string name="msg_item_deleted">আইটেম সার্ভার থেকে মুছে ফেলা হয়েছে</string>
-    <string name="err_invalid_url">সঠিক URL দিন (যেমন: https://your-app.onrender.com)</string>
-    <string name="err_empty_item_name">আইটেমের নাম লিখুন</string>
-    <string name="err_cleartext_blocked">শুধুমাত্র HTTPS অথবা লোকাল (localhost / 10.0.2.2) HTTP অনুমোদিত</string>
+    <string name="msg_config_saved">API configuration saved</string>
+    <string name="msg_item_created">New item added to server</string>
+    <string name="msg_item_deleted">Item deleted from server</string>
+    <string name="err_invalid_url">Enter a valid URL (e.g. https://your-app.onrender.com)</string>
+    <string name="err_empty_item_name">Please enter an item name</string>
+    <string name="err_cleartext_blocked">Only HTTPS or local HTTP (localhost / 10.0.2.2) is allowed</string>
 
     <!-- Smart UI Polish Labels -->
-    <string name="theme_toggle_cd">থিম পরিবর্তন করুন</string>
-    <string name="metric_items">মোট আইটেম</string>
-    <string name="metric_latency">লেটেন্সি</string>
-    <string name="metric_sync">লাইভ সিঙ্ক</string>
-    <string name="metric_on">চালু</string>
-    <string name="metric_off">বন্ধ</string>
-    <string name="server_tab_config">কনফিগারেশন</string>
-    <string name="server_tab_logs">HTTP লগ</string>
-    <string name="feature_https_title">HTTPS সুরক্ষিত</string>
+    <string name="theme_toggle_cd">Toggle theme</string>
+    <string name="metric_items">Total Items</string>
+    <string name="metric_latency">Latency</string>
+    <string name="metric_sync">Live Sync</string>
+    <string name="metric_on">ON</string>
+    <string name="metric_off">OFF</string>
+    <string name="server_tab_config">Configuration</string>
+    <string name="server_tab_logs">HTTP Logs</string>
+    <string name="feature_https_title">HTTPS Secure</string>
     <string name="feature_https_sub">Render • Fly • Railway</string>
-    <string name="feature_realtime_title">রিয়েল-টাইম CRUD</string>
+    <string name="feature_realtime_title">Real-Time CRUD</string>
     <string name="feature_realtime_sub">GET • POST • DELETE</string>
     <string name="feature_ready_title">Go + Docker</string>
-    <string name="feature_ready_sub">রেডি কোড টেমপ্লেট</string>
+    <string name="feature_ready_sub">Ready Code Templates</string>
 
     <!-- Project Dashboard -->
-    <string name="nav_dashboard">ড্যাশবোর্ড</string>
+    <string name="nav_dashboard">Dashboard</string>
     <string name="dashboard_title">Project Dashboard</string>
     <string name="dashboard_subtitle">Go Backend &amp; Docker Containerization</string>
     <string name="dashboard_add_project">New Project</string>
@@ -171,18 +171,18 @@
     <string name="err_project_name_required">Enter a project name</string>
 
     <!-- Live Cloud Deployment Configuration UI -->
-    <string name="deploy_live_config_title">লাইভ ক্লাউড ডিপ্লয় কনফিগারেশন</string>
-    <string name="deploy_live_config_subtitle">Render, Fly.io বা Railway সিলেক্ট করে সিকিউর API Token দিয়ে সরাসরি ডিপ্লয় শুরু করুন</string>
-    <string name="deploy_select_provider">ক্লাউড প্রোভাইডার নির্বাচন করুন</string>
+    <string name="deploy_live_config_title">Live Cloud Deployment</string>
+    <string name="deploy_live_config_subtitle">Select Render, Fly.io, or Railway and enter your API Token securely to initiate deployment</string>
+    <string name="deploy_select_provider">Select Cloud Provider</string>
     <string name="deploy_api_token_label">%1$s API Token *</string>
     <string name="deploy_docker_image_label">Docker Image Tag</string>
     <string name="deploy_docker_image_placeholder">ghcr.io/user/go-items-api:latest</string>
-    <string name="deploy_save_token_btn">টোকেন সেভ</string>
-    <string name="deploy_initiate_btn">লাইভ ডিপ্লয় করুন</string>
-    <string name="deploy_initiating">ডিপ্লয় হচ্ছে…</string>
-    <string name="deploy_result_title">ডিপ্লয়মেন্ট রেসপন্স</string>
-    <string name="msg_deploy_config_saved">%1$s ডিপ্লয় কনফিগারেশন সেভ হয়েছে</string>
-    <string name="msg_deploy_triggered">%1$s-এ ডিপ্লয়মেন্ট রিকোয়েস্ট সফল হয়েছে</string>
-    <string name="err_deploy_token_required">অনুগ্রহ করে API Token দিন</string>
-    <string name="err_deploy_target_required">অনুগ্রহ করে Service ID / App Name দিন</string>
+    <string name="deploy_save_token_btn">Save Token</string>
+    <string name="deploy_initiate_btn">Initiate Deploy</string>
+    <string name="deploy_initiating">Deploying…</string>
+    <string name="deploy_result_title">Deployment Response</string>
+    <string name="msg_deploy_config_saved">%1$s deployment configuration saved</string>
+    <string name="msg_deploy_triggered">Deployment triggered on %1$s</string>
+    <string name="err_deploy_token_required">Please enter an API Token</string>
+    <string name="err_deploy_target_required">Please enter a Service ID or App Name</string>
 </resources>

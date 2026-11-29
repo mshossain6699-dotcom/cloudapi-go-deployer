@@ -312,7 +312,7 @@ fun DeployGuideScreen(
                         code = curlSnippet,
                         onCopyClick = {
                             clipboardManager.setText(AnnotatedString(curlSnippet))
-                            onCopyCode("curl কমান্ড")
+                            onCopyCode("curl commands")
                         }
                     )
                 }

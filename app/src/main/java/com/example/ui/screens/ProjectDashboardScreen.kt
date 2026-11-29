@@ -45,7 +45,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -143,113 +142,143 @@ fun ProjectDashboardScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SmartBrandTopBar(
-                isDarkTheme = uiState.isDarkTheme,
-                connectionStatus = uiState.connectionStatus,
-                onToggleTheme = onToggleTheme
-            )
+    Column(modifier = modifier.fillMaxSize()) {
+        SmartBrandTopBar(
+            isDarkTheme = uiState.isDarkTheme,
+            connectionStatus = uiState.connectionStatus,
+            onToggleTheme = onToggleTheme
+        )
 
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 6.dp,
-                    bottom = 160.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                item(key = "dashboard_hero") {
-                    DashboardSummaryHero(
-                        totalCount = totalCount,
-                        containerizedCount = containerizedCount,
-                        deployedCount = deployedCount,
-                        containerizationRate = animatedRate
-                    )
-                }
-
-                if (totalCount > 0) {
-                    item(key = "container_breakdown") {
-                        ContainerizationBreakdownCard(projects = uiState.projects)
-                    }
-
-                    item(key = "filter_bar") {
-                        ProjectFilterRow(
-                            selectedFilter = uiState.projectFilter,
-                            onSelectFilter = onFilterChange
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 4.dp,
+                bottom = 132.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "dashboard_section_header") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dashboard_title),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = stringResource(R.string.dashboard_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
 
-                if (uiState.projects.isEmpty()) {
-                    item(key = "empty_projects") {
-                        EmptyDashboardCard(
-                            onAddClick = { showCreateDialog = true },
-                            onOpenDeployGuide = onNavigateToDeploy
-                        )
-                    }
-                } else if (filteredProjects.isEmpty()) {
-                    item(key = "empty_filter") {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, semantic.subtleBorder),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier.fillMaxWidth()
+                    if (totalCount > 0) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Button(
+                            onClick = { showCreateDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("dashboard_header_add_project_button")
                         ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.dashboard_add_cd),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.dashboard_empty_filter),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp)
+                                text = stringResource(R.string.dashboard_add_project),
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
-                } else {
-                    items(
-                        items = filteredProjects,
-                        key = { it.id }
-                    ) { project ->
-                        val isActiveServer = uiState.config.isConfigured &&
-                            project.baseUrl.isNotBlank() &&
-                            uiState.config.normalizedBaseUrl.equals(
-                                project.baseUrl.trimEnd('/'),
-                                ignoreCase = true
-                            )
+                }
+            }
 
-                        GoProjectCard(
-                            project = project,
-                            isActiveServer = isActiveServer,
-                            isPinging = uiState.pingingProjectId == project.id,
-                            onSelectStage = { stage -> onUpdateStatus(project.id, stage) },
-                            onPingClick = { onPingProject(project) },
-                            onOpenApiClick = { onOpenProjectApi(project) },
-                            onEditClick = { editingProject = project },
-                            onDeleteClick = { deletingProject = project }
+            item(key = "dashboard_hero") {
+                DashboardSummaryHero(
+                    totalCount = totalCount,
+                    containerizedCount = containerizedCount,
+                    deployedCount = deployedCount,
+                    containerizationRate = animatedRate
+                )
+            }
+
+            if (totalCount > 0) {
+                item(key = "container_breakdown") {
+                    ContainerizationBreakdownCard(projects = uiState.projects)
+                }
+
+                item(key = "filter_bar") {
+                    ProjectFilterRow(
+                        selectedFilter = uiState.projectFilter,
+                        onSelectFilter = onFilterChange
+                    )
+                }
+            }
+
+            if (uiState.projects.isEmpty()) {
+                item(key = "empty_projects") {
+                    EmptyDashboardCard(
+                        onAddClick = { showCreateDialog = true },
+                        onOpenDeployGuide = onNavigateToDeploy
+                    )
+                }
+            } else if (filteredProjects.isEmpty()) {
+                item(key = "empty_filter") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, semantic.subtleBorder),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dashboard_empty_filter),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(20.dp)
                         )
                     }
                 }
+            } else {
+                items(
+                    items = filteredProjects,
+                    key = { it.id }
+                ) { project ->
+                    val isActiveServer = uiState.config.isConfigured &&
+                        project.baseUrl.isNotBlank() &&
+                        uiState.config.normalizedBaseUrl.equals(
+                            project.baseUrl.trimEnd('/'),
+                            ignoreCase = true
+                        )
+
+                    GoProjectCard(
+                        project = project,
+                        isActiveServer = isActiveServer,
+                        isPinging = uiState.pingingProjectId == project.id,
+                        onSelectStage = { stage -> onUpdateStatus(project.id, stage) },
+                        onPingClick = { onPingProject(project) },
+                        onOpenApiClick = { onOpenProjectApi(project) },
+                        onEditClick = { editingProject = project },
+                        onDeleteClick = { deletingProject = project }
+                    )
+                }
             }
         }
-
-        ExtendedFloatingActionButton(
-            onClick = { showCreateDialog = true },
-            icon = {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.dashboard_add_cd)
-                )
-            },
-            text = { Text(stringResource(R.string.dashboard_add_project)) },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 92.dp)
-                .testTag("dashboard_add_project_fab")
-        )
     }
 
     if (showCreateDialog) {
@@ -392,8 +421,8 @@ private fun DashboardSummaryHero(
 ) {
     SmartHeroCard {
         Column(
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier.padding(22.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(20.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -405,58 +434,50 @@ private fun DashboardSummaryHero(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        color = Color.White.copy(alpha = 0.12f),
+                        color = Color.White.copy(alpha = 0.16f),
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
                             text = "Go • Docker • Cloud",
-                            color = Color(0xFFBAE6FD),
+                            color = Color(0xFFD1FAE5),
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                     Text(
-                        text = stringResource(R.string.dashboard_title),
+                        text = stringResource(R.string.dashboard_container_rate),
                         fontFamily = SpaceGroteskFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         color = Color.White
                     )
                     Text(
-                        text = stringResource(R.string.dashboard_subtitle),
+                        text = "$containerizedCount of $totalCount containerized",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFCBD5E1)
+                        color = Color(0xFFD1FAE5)
                     )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(66.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            progress = { containerizationRate },
-                            strokeWidth = 6.dp,
-                            strokeCap = StrokeCap.Round,
-                            color = Color(0xFF34D399),
-                            trackColor = Color.White.copy(alpha = 0.14f),
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Text(
-                            text = "${(containerizationRate * 100).toInt()}%",
-                            fontFamily = SpaceGroteskFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Color.White
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    CircularProgressIndicator(
+                        progress = { containerizationRate },
+                        strokeWidth = 6.dp,
+                        strokeCap = StrokeCap.Round,
+                        color = Color(0xFF6EE7B7),
+                        trackColor = Color.White.copy(alpha = 0.18f),
+                        modifier = Modifier.fillMaxSize()
+                    )
                     Text(
-                        text = stringResource(R.string.dashboard_container_rate),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF94A3B8)
+                        text = "${(containerizationRate * 100).toInt()}%",
+                        fontFamily = SpaceGroteskFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Color.White
                     )
                 }
             }
@@ -468,19 +489,19 @@ private fun DashboardSummaryHero(
                 SummaryBentoTile(
                     label = stringResource(R.string.dashboard_metric_total),
                     value = totalCount.toString(),
-                    accentColor = Color(0xFF818CF8),
+                    accentColor = Color(0xFFA7F3D0),
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBentoTile(
                     label = stringResource(R.string.dashboard_metric_containerized),
                     value = containerizedCount.toString(),
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = Color(0xFF5EEAD4),
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBentoTile(
                     label = stringResource(R.string.dashboard_metric_deployed),
                     value = deployedCount.toString(),
-                    accentColor = Color(0xFF34D399),
+                    accentColor = Color(0xFF6EE7B7),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -496,9 +517,9 @@ private fun SummaryBentoTile(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = Color.White.copy(alpha = 0.09f),
+        color = Color.White.copy(alpha = 0.12f),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
         modifier = modifier
     ) {
         Column(
@@ -518,7 +539,7 @@ private fun SummaryBentoTile(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF94A3B8),
+                    color = Color(0xFFD1FAE5),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -645,7 +666,7 @@ private fun ProjectFilterRow(
             val selected = filter == selectedFilter
             Surface(
                 color = if (selected) {
-                    dotColor.copy(alpha = 0.22f)
+                    dotColor.copy(alpha = 0.18f)
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerLow
                 },
@@ -706,9 +727,9 @@ private fun GoProjectCard(
 
     val cardBorderColor = when {
         isActiveServer -> MaterialTheme.colorScheme.primary
-        visualStatus == ProjectVisualStatus.DEPLOYED -> semantic.liveFg.copy(alpha = 0.35f)
-        visualStatus == ProjectVisualStatus.BUILDING -> semantic.postFg.copy(alpha = 0.35f)
-        visualStatus == ProjectVisualStatus.FAILED -> semantic.deleteFg.copy(alpha = 0.45f)
+        visualStatus == ProjectVisualStatus.DEPLOYED -> semantic.liveFg.copy(alpha = 0.4f)
+        visualStatus == ProjectVisualStatus.BUILDING -> semantic.postFg.copy(alpha = 0.4f)
+        visualStatus == ProjectVisualStatus.FAILED -> semantic.deleteFg.copy(alpha = 0.5f)
         else -> semantic.subtleBorder
     }
 

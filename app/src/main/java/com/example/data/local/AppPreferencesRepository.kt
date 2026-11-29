@@ -34,7 +34,7 @@ class AppPreferencesRepository(private val context: Context) {
         val AUTH_TOKEN = stringPreferencesKey("api_auth_token")
         val AUTO_SYNC = booleanPreferencesKey("auto_sync_enabled")
         val COMPLETED_STEPS = stringSetPreferencesKey("deploy_completed_steps")
-        val DARK_THEME = booleanPreferencesKey("dark_theme_enabled_v2_black")
+        val DARK_THEME = booleanPreferencesKey("dark_theme_emerald_v3")
         val PROJECTS_JSON = stringPreferencesKey("go_backend_projects_json")
 
         val DEPLOY_PLATFORM = stringPreferencesKey("deploy_selected_platform")
@@ -69,7 +69,7 @@ class AppPreferencesRepository(private val context: Context) {
     }
 
     val darkThemeFlow: Flow<Boolean> = safeData.map { prefs ->
-        prefs[Keys.DARK_THEME] ?: true
+        prefs[Keys.DARK_THEME] ?: false
     }
 
     val projectsFlow: Flow<List<GoBackendProject>> = safeData.map { prefs ->

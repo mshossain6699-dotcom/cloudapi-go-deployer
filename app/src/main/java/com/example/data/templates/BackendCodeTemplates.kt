@@ -178,15 +178,15 @@ CMD ["./server"]
             "${baseUrl.trimEnd('/')}$itemsPath"
         }
         return """
-# 1. GET — সব আইটেম দেখুন
+# 1. GET — Fetch all items
 curl -sS "$url"
 
-# 2. POST — নতুন আইটেম যোগ করুন
+# 2. POST — Create a new item
 curl -sS -X POST "$url" \
   -H "Content-Type: application/json" \
   -d '{"name":"Docker Deploy","description":"HTTPS live on cloud"}'
 
-# 3. DELETE — আইটেম মুছুন (ID = 1)
+# 3. DELETE — Remove an item (ID = 1)
 curl -sS -X DELETE "$url/1"
         """.trimIndent()
     }
