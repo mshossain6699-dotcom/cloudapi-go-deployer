@@ -2,56 +2,57 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Emerald & White Theme (Finance, Growth, Fresh Palette)
-val SmartLightBg = Color(0xFFF6FBF9)
-val SmartLightSurface = Color(0xFFFFFFFF)
-val SmartLightSurfaceSubtle = Color(0xFFECF6F1)
-val SmartLightSurfaceHover = Color(0xFFDDF0E7)
-val SmartLightBorder = Color(0xFFD1E7DD)
+// Soft White & Ash Gray Theme (Halka White / Ash Colour Palette)
+val SmartLightBg = Color(0xFFF3F4F6)             // Soft Ash-White background
+val SmartLightSurface = Color(0xFFFAFAFC)        // Halka White card surface
+val SmartLightSurfaceSubtle = Color(0xFFE7E9EE)  // Soft Ash container
+val SmartLightSurfaceHover = Color(0xFFDCDFE6)   // Medium Ash container
+val SmartLightBorder = Color(0xFFD1D5DB)         // Clean Ash border
 
-// Primary Emerald Growth Tokens
-val RoyalIndigo = Color(0xFF047857)
-val RoyalIndigoVibrant = Color(0xFF059669)
-val RoyalIndigoContainer = Color(0xFFD1FAE5)
-val OnRoyalIndigoContainer = Color(0xFF064E3B)
+// Primary Ash Slate Tokens
+val RoyalIndigo = Color(0xFF374151)              // Deep Ash Gray
+val RoyalIndigoVibrant = Color(0xFF4B5563)       // Balanced Ash Slate primary
+val RoyalIndigoContainer = Color(0xFFE5E7EB)     // Light Ash pill/container
+val OnRoyalIndigoContainer = Color(0xFF1F2937)   // Crisp dark ash text on container
 
-// Deep Forest Emerald Hero Card
-val DeepInkCard = Color(0xFF064E3B)
-val DeepInkCardElevated = Color(0xFF047857)
+// Ash Slate Hero Card
+val DeepInkCard = Color(0xFF2D333F)
+val DeepInkCardElevated = Color(0xFF3F4756)
 
-val EmeraldSmart = Color(0xFF059669)
-val EmeraldSmartBg = Color(0xFFECFDF5)
-val AmberSmart = Color(0xFFD97706)
-val AmberSmartBg = Color(0xFFFFFBEB)
-val RoseSmart = Color(0xFFE11D48)
-val RoseSmartBg = Color(0xFFFFF1F2)
-val SkySmart = Color(0xFF0D9488)
-val SkySmartBg = Color(0xFFF0FDFA)
+// Status & Semantic Accents tuned for Ash/White theme
+val EmeraldSmart = Color(0xFF0F766E)
+val EmeraldSmartBg = Color(0xFFCCFBF1)
+val AmberSmart = Color(0xFFB45309)
+val AmberSmartBg = Color(0xFFFEF3C7)
+val RoseSmart = Color(0xFFBE123C)
+val RoseSmartBg = Color(0xFFFFE4E6)
+val SkySmart = Color(0xFF475569)
+val SkySmartBg = Color(0xFFE2E8F0)
 
-val InkPrimary = Color(0xFF062C21)
-val InkSecondary = Color(0xFF335C4E)
-val InkMuted = Color(0xFF567D70)
+val InkPrimary = Color(0xFF181A1F)
+val InkSecondary = Color(0xFF4B5563)
+val InkMuted = Color(0xFF6B7280)
 
-// Deep Forest Emerald Dark Option
-val GraphiteBg = Color(0xFF03140E)
-val GraphiteSurface = Color(0xFF072118)
-val GraphiteSurfaceHigh = Color(0xFF0B2F23)
-val GraphiteSurfaceHighest = Color(0xFF103F2F)
-val GraphiteBorder = Color(0xFF174E3B)
+// Dark Ash / Charcoal Theme Option
+val GraphiteBg = Color(0xFF131519)
+val GraphiteSurface = Color(0xFF1B1E24)
+val GraphiteSurfaceHigh = Color(0xFF242830)
+val GraphiteSurfaceHighest = Color(0xFF2E333D)
+val GraphiteBorder = Color(0xFF383E4A)
 
-val SoftIndigoDark = Color(0xFF34D399)
-val SoftIndigoContainerDark = Color(0xFF064E3B)
-val OnSoftIndigoDark = Color(0xFF022C22)
-val OnSoftIndigoContainerDark = Color(0xFFD1FAE5)
+val SoftIndigoDark = Color(0xFF9CA3AF)
+val SoftIndigoContainerDark = Color(0xFF2D323C)
+val OnSoftIndigoDark = Color(0xFF111317)
+val OnSoftIndigoContainerDark = Color(0xFFF3F4F6)
 
-val EmeraldDark = Color(0xFF34D399)
-val EmeraldDarkBg = Color(0xFF064E3B)
+val EmeraldDark = Color(0xFF5EEAD4)
+val EmeraldDarkBg = Color(0xFF134E4A)
 val AmberDark = Color(0xFFFBBF24)
 val AmberDarkBg = Color(0xFF451A03)
 val RoseDark = Color(0xFFFB7185)
 val RoseDarkBg = Color(0xFF4C0519)
-val SkyDark = Color(0xFF2DD4BF)
-val SkyDarkBg = Color(0xFF134E4A)
+val SkyDark = Color(0xFFCBD5E1)
+val SkyDarkBg = Color(0xFF1E293B)
 
-val GraphiteTextPrimary = Color(0xFFF0FDF4)
-val GraphiteTextSecondary = Color(0xFFA7F3D0)
+val GraphiteTextPrimary = Color(0xFFF3F4F6)
+val GraphiteTextSecondary = Color(0xFF9CA3AF)

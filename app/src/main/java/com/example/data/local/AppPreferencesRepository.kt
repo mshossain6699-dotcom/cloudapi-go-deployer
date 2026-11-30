@@ -52,8 +52,10 @@ class AppPreferencesRepository(private val context: Context) {
         val CHAT_ENDPOINT = stringPreferencesKey("chat_endpoint_url_v2")
         val CHAT_API_KEY = stringPreferencesKey("chat_api_key_v2")
         val CHAT_MODEL = stringPreferencesKey("chat_model_name_v2")
+        val CHAT_CUSTOM_PROVIDER_NAME = stringPreferencesKey("chat_custom_provider_name_v1")
         val CHAT_SYSTEM_PROMPT = stringPreferencesKey("chat_system_prompt_v2")
         val PROVIDER_KEYS_JSON = stringPreferencesKey("chat_provider_keys_json_v1")
+        val CUSTOM_AI_PROVIDERS_JSON = stringPreferencesKey("custom_ai_providers_json_v1")
         val CHAT_SESSIONS_JSON = stringPreferencesKey("chat_history_sessions_json_v1")
     }
 
@@ -108,6 +110,10 @@ class AppPreferencesRepository(private val context: Context) {
         decodeProviderKeys(prefs[Keys.PROVIDER_KEYS_JSON].orEmpty())
     }
 
+    val customAiProvidersFlow: Flow<List<com.example.data.model.CustomAiProviderEntry>> = safeData.map { prefs ->
+        decodeCustomAiProviders(prefs[Keys.CUSTOM_AI_PROVIDERS_JSON].orEmpty())
+    }
+
     val chatSessionsFlow: Flow<List<com.example.data.model.ChatSession>> = safeData.map { prefs ->
         decodeChatSessions(prefs[Keys.CHAT_SESSIONS_JSON].orEmpty())
     }
@@ -132,6 +138,7 @@ class AppPreferencesRepository(private val context: Context) {
             endpointUrl = prefs[Keys.CHAT_ENDPOINT] ?: preset.defaultUrl,
             apiKey = effectiveKey,
             modelName = prefs[Keys.CHAT_MODEL] ?: preset.defaultModel,
+            customProviderName = prefs[Keys.CHAT_CUSTOM_PROVIDER_NAME].orEmpty(),
             systemPrompt = prefs[Keys.CHAT_SYSTEM_PROMPT]
                 ?: "You are an expert Full-Stack Web Builder and Coding Assistant. When asked to build a web app or UI, output a complete, self-contained HTML5 document with embedded CSS and JavaScript inside an ```html code block so the user can preview it live. When analyzing uploaded code files, provide clear explanations and production-ready code."
         )
@@ -186,12 +193,28 @@ class AppPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun savePlatformApiKey(platform: DeployPlatform, apiToken: String) {
+        context.appDataStore.edit { prefs ->
+            val cleaned = apiToken.trim()
+            when (platform) {
+                DeployPlatform.RENDER -> prefs[Keys.RENDER_TOKEN] = cleaned
+                DeployPlatform.FLY_IO -> prefs[Keys.FLY_TOKEN] = cleaned
+                DeployPlatform.RAILWAY -> prefs[Keys.RAILWAY_TOKEN] = cleaned
+            }
+        }
+    }
+
+    suspend fun clearPlatformApiKey(platform: DeployPlatform) {
+        savePlatformApiKey(platform, "")
+    }
+
     suspend fun saveChatConfig(
         preset: ChatPresetProvider,
         endpointUrl: String,
         apiKey: String,
         modelName: String,
-        systemPrompt: String
+        systemPrompt: String,
+        customProviderName: String = ""
     ) {
         context.appDataStore.edit { prefs ->
             val cleanedKey = apiKey.trim()
@@ -199,6 +222,7 @@ class AppPreferencesRepository(private val context: Context) {
             prefs[Keys.CHAT_ENDPOINT] = endpointUrl.trim().ifBlank { preset.defaultUrl }
             prefs[Keys.CHAT_API_KEY] = cleanedKey
             prefs[Keys.CHAT_MODEL] = modelName.trim().ifBlank { preset.defaultModel }
+            prefs[Keys.CHAT_CUSTOM_PROVIDER_NAME] = customProviderName.trim()
             prefs[Keys.CHAT_SYSTEM_PROMPT] = systemPrompt.trim()
 
             if (cleanedKey.isNotEmpty() && !preset.isBuiltInFree) {
@@ -208,6 +232,12 @@ class AppPreferencesRepository(private val context: Context) {
                 map.forEach { (k, v) -> obj.put(k, v) }
                 prefs[Keys.PROVIDER_KEYS_JSON] = obj.toString()
             }
+        }
+    }
+
+    suspend fun saveCustomAiProviders(providers: List<com.example.data.model.CustomAiProviderEntry>) {
+        context.appDataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_AI_PROVIDERS_JSON] = encodeCustomAiProviders(providers)
         }
     }
 
@@ -262,6 +292,57 @@ class AppPreferencesRepository(private val context: Context) {
             map
         } catch (_: Exception) {
             emptyMap()
+        }
+    }
+
+    private fun encodeCustomAiProviders(
+        providers: List<com.example.data.model.CustomAiProviderEntry>
+    ): String {
+        val arr = JSONArray()
+        providers.forEach { entry ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", entry.id)
+                    put("providerName", entry.providerName)
+                    put("modelId", entry.modelId)
+                    put("endpointUrl", entry.endpointUrl)
+                    put("apiToken", entry.apiToken)
+                    put("isFreeToken", entry.isFreeToken)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeCustomAiProviders(
+        raw: String
+    ): List<com.example.data.model.CustomAiProviderEntry> {
+        if (raw.isBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = ArrayList<com.example.data.model.CustomAiProviderEntry>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id").trim()
+                val name = obj.optString("providerName").trim()
+                val model = obj.optString("modelId").trim()
+                val url = obj.optString("endpointUrl").trim()
+                if (id.isNotEmpty() && name.isNotEmpty() && url.isNotEmpty()) {
+                    list.add(
+                        com.example.data.model.CustomAiProviderEntry(
+                            id = id,
+                            providerName = name,
+                            modelId = model.ifBlank { "openai" },
+                            endpointUrl = url,
+                            apiToken = obj.optString("apiToken").trim(),
+                            isFreeToken = obj.optBoolean("isFreeToken", true)
+                        )
+                    )
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

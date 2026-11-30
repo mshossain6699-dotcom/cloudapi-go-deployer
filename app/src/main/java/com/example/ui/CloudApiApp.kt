@@ -137,6 +137,7 @@ fun CloudApiApp(
     var openModelSheetTrigger by rememberSaveable { mutableStateOf(false) }
     var openProviderTabTrigger by rememberSaveable { mutableStateOf(false) }
     var openHistoryTrigger by rememberSaveable { mutableStateOf(false) }
+    var openDeployApiKeysTrigger by rememberSaveable { mutableStateOf(false) }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -249,7 +250,7 @@ fun CloudApiApp(
                                         text = if (uiState.chatConfig.preset.isBuiltInFree) {
                                             "Free AI Token Active"
                                         } else {
-                                            "Provider: ${uiState.chatConfig.preset.displayName}"
+                                            "Provider: ${uiState.chatConfig.activeProviderDisplayName}"
                                         },
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -293,14 +294,14 @@ fun CloudApiApp(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "AI PROVIDERS & MODELS",
+                            text = "AI PROVIDERS & FREE TOKENS",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                         )
 
                         NavigationDrawerItem(
-                            label = { Text("Add Provider (OpenRouter, Groq+)") },
+                            label = { Text("Customize AI & Add Free Token") },
                             selected = false,
                             onClick = {
                                 currentDestination = AppDestination.CHAT
@@ -500,6 +501,32 @@ fun CloudApiApp(
                                     .testTag("drawer_nav_${dest.routeId}")
                             )
                         }
+
+                        NavigationDrawerItem(
+                            label = {
+                                Text(
+                                    text = "Deploy API Keys (Settings)",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            },
+                            selected = false,
+                            onClick = {
+                                currentDestination = AppDestination.SERVER
+                                openDeployApiKeysTrigger = true
+                                scope.launch { drawerState.close() }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Key,
+                                    contentDescription = "Deploy API Keys Settings",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .padding(vertical = 2.dp)
+                                .testTag("drawer_deploy_api_keys_settings")
+                        )
                     }
                 }
             }
@@ -531,7 +558,12 @@ fun CloudApiApp(
                                     uiState = uiState,
                                     onToggleTheme = viewModel::toggleDarkTheme,
                                     onSelectModelOption = viewModel::selectModelOption,
-                                    onSaveChatConfig = viewModel::saveChatProviderConfig,
+                                    onSaveChatConfig = { preset, url, key, model, sysPrompt ->
+                                        viewModel.saveChatProviderConfig(preset, url, key, model, sysPrompt)
+                                    },
+                                    onSaveCustomAiProvider = viewModel::saveAndActivateCustomAiProvider,
+                                    onActivateCustomAiProvider = viewModel::activateCustomAiProvider,
+                                    onDeleteCustomAiProvider = viewModel::deleteCustomAiProvider,
                                     onAttachCodeFile = viewModel::attachCodeFile,
                                     onRemoveAttachedFile = viewModel::removeAttachedFile,
                                     onSendMessage = viewModel::sendChatMessage,
@@ -593,7 +625,12 @@ fun CloudApiApp(
                                     },
                                     onTestEndpoint = viewModel::testEndpoint,
                                     onClearUrlError = viewModel::clearUrlInputError,
-                                    onClearLogs = viewModel::clearLogs
+                                    onClearLogs = viewModel::clearLogs,
+                                    onSavePlatformApiKey = viewModel::savePlatformApiKey,
+                                    onClearPlatformApiKey = viewModel::clearPlatformApiKey,
+                                    onOpenDeployWizard = { currentDestination = AppDestination.DEPLOY },
+                                    openApiKeysTabTrigger = openDeployApiKeysTrigger,
+                                    onConsumeApiKeysTabTrigger = { openDeployApiKeysTrigger = false }
                                 )
 
                                 AppDestination.DEPLOY -> DeployGuideScreen(
@@ -604,7 +641,11 @@ fun CloudApiApp(
                                     onSaveDeployCredentials = viewModel::saveDeploymentCredentials,
                                     onInitiateDeploy = viewModel::initiateCloudDeployment,
                                     onCopyCode = viewModel::showCopiedFeedback,
-                                    onNavigateToServer = { currentDestination = AppDestination.SERVER }
+                                    onNavigateToServer = { currentDestination = AppDestination.SERVER },
+                                    onOpenApiKeySettings = {
+                                        currentDestination = AppDestination.SERVER
+                                        openDeployApiKeysTrigger = true
+                                    }
                                 )
                             }
                         }

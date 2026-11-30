@@ -24,15 +24,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -90,6 +94,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -111,6 +116,7 @@ import com.example.data.model.ChatMessage
 import com.example.data.model.ChatPresetProvider
 import com.example.data.model.ChatProviderConfig
 import com.example.data.model.ChatSession
+import com.example.data.model.CustomAiProviderEntry
 import com.example.data.model.UploadedCodeFile
 import com.example.ui.CloudApiUiState
 import com.example.ui.components.SmartBrandTopBar
@@ -131,6 +137,16 @@ fun ChatScreen(
         modelName: String,
         systemPrompt: String
     ) -> Boolean,
+    onSaveCustomAiProvider: (
+        existingId: String?,
+        providerName: String,
+        modelId: String,
+        endpointUrl: String,
+        apiToken: String,
+        isFreeToken: Boolean
+    ) -> Boolean = { _, _, _, _, _, _ -> false },
+    onActivateCustomAiProvider: (CustomAiProviderEntry) -> Unit = {},
+    onDeleteCustomAiProvider: (String) -> Unit = {},
     onAttachCodeFile: (fileName: String, content: String) -> Unit,
     onRemoveAttachedFile: (fileId: String) -> Unit,
     onSendMessage: (String) -> Unit,
@@ -146,7 +162,7 @@ fun ChatScreen(
 ) {
     val chatConfig = uiState.chatConfig
     var showModelPickerDialog by rememberSaveable { mutableStateOf(false) }
-    var initialDialogTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Models, 1 = Add Provider
+    var initialDialogTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Models, 1 = Custom Free Token, 2 = Presets
     var showFileUploadDialog by rememberSaveable { mutableStateOf(false) }
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
     var livePreviewHtml by remember { mutableStateOf<String?>(null) }
@@ -155,7 +171,11 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val semantic = LocalSemanticApiColors.current
     val context = LocalContext.current
+    val density = LocalDensity.current
     val clipboardManager = LocalClipboardManager.current
+
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val isKeyboardOpen = imeBottomPx > 0
 
     LaunchedEffect(openModelSheetTrigger, openProviderTabTrigger, openHistoryTrigger) {
         if (openProviderTabTrigger) {
@@ -182,9 +202,10 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(uiState.chatMessages.size) {
-        if (uiState.chatMessages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.chatMessages.lastIndex)
+    val totalChatItems = uiState.chatMessages.size + if (uiState.isChatSending) 1 else 0
+    LaunchedEffect(totalChatItems, imeBottomPx) {
+        if (totalChatItems > 0) {
+            listState.animateScrollToItem(index = totalChatItems - 1, scrollOffset = 0)
         }
     }
 
@@ -256,10 +277,11 @@ fun ChatScreen(
         ) {
             if (uiState.chatMessages.isEmpty()) {
                 EmptyChatWebBuildWorkspace(
-                    activeProviderName = chatConfig.preset.displayName,
+                    activeProviderName = chatConfig.activeProviderDisplayName,
                     activeModelName = chatConfig.activeModelDisplayName,
-                    isFreeTokenActive = chatConfig.preset.isBuiltInFree,
+                    isFreeTokenActive = chatConfig.preset.isBuiltInFree || chatConfig.preset == ChatPresetProvider.CUSTOM_AI,
                     historyCount = uiState.chatSessions.size,
+                    customProvidersCount = uiState.customAiProviders.size,
                     onQuickPrompt = { prompt ->
                         onSendMessage(prompt)
                     },
@@ -281,9 +303,9 @@ fun ChatScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 8.dp,
-                        bottom = 16.dp
+                        bottom = 12.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(
@@ -301,19 +323,26 @@ fun ChatScreen(
                             }
                         )
                     }
+
+                    if (uiState.isChatSending) {
+                        item(key = "ai_thinking_indicator") {
+                            AiThinkingBubble(modelName = chatConfig.activeModelDisplayName)
+                        }
+                    }
                 }
             }
         }
 
-        // BOTTOM DOCK: ONLY Chat Box, Change Model, and File Upload Option
+        // BOTTOM DOCK: ONLY Chat Box, Change Model, Customize Provider, and File Upload Option
         BottomChatComposerDock(
             messageInput = messageInput,
             onMessageChange = { messageInput = it },
             activeModelLabel = chatConfig.activeModelDisplayName,
-            activeProviderLabel = chatConfig.preset.displayName,
-            isFreeToken = chatConfig.preset.isBuiltInFree,
+            activeProviderLabel = chatConfig.activeProviderDisplayName,
+            isFreeToken = chatConfig.preset.isBuiltInFree || chatConfig.preset == ChatPresetProvider.CUSTOM_AI,
             uploadedFiles = uiState.uploadedFiles,
             isChatSending = uiState.isChatSending,
+            isKeyboardOpen = isKeyboardOpen,
             onOpenFileUpload = { showFileUploadDialog = true },
             onOpenChangeModel = {
                 initialDialogTab = 0
@@ -341,12 +370,13 @@ fun ChatScreen(
         )
     }
 
-    // Change Model & Add Provider (OpenRouter, Groq, DeepSeek, etc.) Dialog
+    // Change Model, Custom AI Free Token & Add Provider Dialog
     if (showModelPickerDialog) {
         ChangeModelAndProviderDialog(
             initialTab = initialDialogTab,
             chatConfig = chatConfig,
             savedProviderKeys = uiState.providerKeys,
+            customAiProviders = uiState.customAiProviders,
             activeGoServerUrl = uiState.config.normalizedBaseUrl,
             onSelectModel = { option ->
                 onSelectModelOption(option)
@@ -357,6 +387,23 @@ fun ChatScreen(
                     showModelPickerDialog = false
                 }
             },
+            onSaveCustomAiProvider = { existingId, providerName, modelId, endpointUrl, apiToken, isFreeToken ->
+                val ok = onSaveCustomAiProvider(
+                    existingId,
+                    providerName,
+                    modelId,
+                    endpointUrl,
+                    apiToken,
+                    isFreeToken
+                )
+                if (ok) showModelPickerDialog = false
+                ok
+            },
+            onActivateCustomAiProvider = { entry ->
+                onActivateCustomAiProvider(entry)
+                showModelPickerDialog = false
+            },
+            onDeleteCustomAiProvider = onDeleteCustomAiProvider,
             onSaveCustomConfig = { preset, url, key, model, sysPrompt ->
                 val ok = onSaveChatConfig(preset, url, key, model, sysPrompt)
                 if (ok) showModelPickerDialog = false
@@ -415,6 +462,39 @@ fun ChatScreen(
 }
 
 @Composable
+private fun AiThinkingBubble(modelName: String) {
+    val semantic = LocalSemanticApiColors.current
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp),
+            border = BorderStroke(1.dp, semantic.subtleBorder),
+            shadowElevation = 1.dp
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "$modelName is writing answer...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun BottomChatComposerDock(
     messageInput: String,
     onMessageChange: (String) -> Unit,
@@ -423,6 +503,7 @@ private fun BottomChatComposerDock(
     isFreeToken: Boolean,
     uploadedFiles: List<UploadedCodeFile>,
     isChatSending: Boolean,
+    isKeyboardOpen: Boolean,
     onOpenFileUpload: () -> Unit,
     onOpenChangeModel: () -> Unit,
     onOpenAddProvider: () -> Unit,
@@ -440,13 +521,16 @@ private fun BottomChatComposerDock(
         shadowElevation = 10.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isKeyboardOpen) 6.dp else 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(
+                    horizontal = 14.dp,
+                    vertical = if (isKeyboardOpen) 7.dp else 10.dp
+                )
         ) {
             // Attached Coding Files Chips Row
             AnimatedVisibility(
@@ -747,6 +831,7 @@ private fun EmptyChatWebBuildWorkspace(
     activeModelName: String,
     isFreeTokenActive: Boolean,
     historyCount: Int,
+    customProvidersCount: Int = 0,
     onQuickPrompt: (String) -> Unit,
     onOpenFileUpload: () -> Unit,
     onOpenAddProvider: () -> Unit,
@@ -823,14 +908,14 @@ private fun EmptyChatWebBuildWorkspace(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Add OpenRouter, Groq, DeepSeek, Gemini or use built-in Free AI tokens. All conversations save automatically to Chat History.",
+            text = "Add any custom AI Free Token (OpenRouter, Groq, HuggingFace, GitHub, Cerebras, or custom URL). All chats save to History.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Quick Action Row: Add Provider (OpenRouter, etc.), Upload Code, & Chat History
+        // Quick Action Row: Custom AI Free Token, Upload Code, & Chat History
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
@@ -846,19 +931,23 @@ private fun EmptyChatWebBuildWorkspace(
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Icon(
-                        imageVector = Icons.Filled.Key,
+                        imageVector = Icons.Filled.Tune,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Add Provider",
+                        text = "Custom AI",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "OpenRouter, Groq+",
+                        text = if (customProvidersCount > 0) {
+                            "$customProvidersCount custom tokens"
+                        } else {
+                            "Add any Free Token"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1150,13 +1239,86 @@ private fun ChatBubbleItem(
     }
 }
 
+private data class QuickCustomEndpointTemplate(
+    val label: String,
+    val defaultProviderName: String,
+    val endpointUrl: String,
+    val defaultModel: String,
+    val tokenHint: String,
+    val requiresKey: Boolean = true
+)
+
+private val QuickCustomTemplates = listOf(
+    QuickCustomEndpointTemplate(
+        label = "OpenRouter Free",
+        defaultProviderName = "My OpenRouter Free",
+        endpointUrl = "https://openrouter.ai/api/v1/chat/completions",
+        defaultModel = "deepseek/deepseek-chat-v3-0324:free",
+        tokenHint = "sk-or-v1-... (openrouter.ai/keys)"
+    ),
+    QuickCustomEndpointTemplate(
+        label = "Groq Free",
+        defaultProviderName = "My Groq Free",
+        endpointUrl = "https://api.groq.com/openai/v1/chat/completions",
+        defaultModel = "llama-3.3-70b-versatile",
+        tokenHint = "gsk_... (console.groq.com)"
+    ),
+    QuickCustomEndpointTemplate(
+        label = "GitHub Models",
+        defaultProviderName = "GitHub Free AI",
+        endpointUrl = "https://models.inference.ai.azure.com/chat/completions",
+        defaultModel = "gpt-4o-mini",
+        tokenHint = "ghp_... or github_pat_..."
+    ),
+    QuickCustomEndpointTemplate(
+        label = "HuggingFace Free",
+        defaultProviderName = "HuggingFace Free",
+        endpointUrl = "https://router.huggingface.co/hf-inference/v1/chat/completions",
+        defaultModel = "Qwen/Qwen2.5-Coder-32B-Instruct",
+        tokenHint = "hf_... (huggingface.co/settings/tokens)"
+    ),
+    QuickCustomEndpointTemplate(
+        label = "Cerebras Free",
+        defaultProviderName = "Cerebras Free",
+        endpointUrl = "https://api.cerebras.ai/v1/chat/completions",
+        defaultModel = "llama-3.3-70b",
+        tokenHint = "csk-... (cloud.cerebras.ai)"
+    ),
+    QuickCustomEndpointTemplate(
+        label = "SambaNova Free",
+        defaultProviderName = "SambaNova Free",
+        endpointUrl = "https://api.sambanova.ai/v1/chat/completions",
+        defaultModel = "Meta-Llama-3.3-70B-Instruct",
+        tokenHint = "SambaNova API Key (cloud.sambanova.ai)"
+    ),
+    QuickCustomEndpointTemplate(
+        label = "No-Key Free Endpoint",
+        defaultProviderName = "Public Free AI",
+        endpointUrl = "https://text.pollinations.ai/openai",
+        defaultModel = "qwen-coder",
+        tokenHint = "No token needed (or optional custom token)",
+        requiresKey = false
+    )
+)
+
 @Composable
 private fun ChangeModelAndProviderDialog(
     initialTab: Int,
     chatConfig: ChatProviderConfig,
     savedProviderKeys: Map<String, String>,
+    customAiProviders: List<CustomAiProviderEntry>,
     activeGoServerUrl: String,
     onSelectModel: (AiModelOption) -> Unit,
+    onSaveCustomAiProvider: (
+        existingId: String?,
+        providerName: String,
+        modelId: String,
+        endpointUrl: String,
+        apiToken: String,
+        isFreeToken: Boolean
+    ) -> Boolean,
+    onActivateCustomAiProvider: (CustomAiProviderEntry) -> Unit,
+    onDeleteCustomAiProvider: (String) -> Unit,
     onSaveCustomConfig: (
         preset: ChatPresetProvider,
         endpointUrl: String,
@@ -1166,7 +1328,45 @@ private fun ChangeModelAndProviderDialog(
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var activeTab by rememberSaveable { mutableIntStateOf(initialTab) } // 0 = Models, 1 = Add Provider
+    // 0 = Models, 1 = Custom Free Token Builder, 2 = Preset Providers
+    var activeTab by rememberSaveable { mutableIntStateOf(initialTab) }
+
+    // State for Tab 1 (Custom AI Provider & Free Token Builder)
+    var editingCustomId by rememberSaveable { mutableStateOf<String?>(null) }
+    var customProviderName by rememberSaveable {
+        mutableStateOf(chatConfig.customProviderName.ifBlank { "My Custom Free AI" })
+    }
+    var customEndpointUrl by rememberSaveable {
+        mutableStateOf(
+            if (chatConfig.preset == ChatPresetProvider.CUSTOM_AI) {
+                chatConfig.endpointUrl
+            } else {
+                "https://openrouter.ai/api/v1/chat/completions"
+            }
+        )
+    }
+    var customModelId by rememberSaveable {
+        mutableStateOf(
+            if (chatConfig.preset == ChatPresetProvider.CUSTOM_AI) {
+                chatConfig.modelName
+            } else {
+                "deepseek/deepseek-chat-v3-0324:free"
+            }
+        )
+    }
+    var customApiToken by rememberSaveable {
+        mutableStateOf(
+            if (chatConfig.preset == ChatPresetProvider.CUSTOM_AI) {
+                chatConfig.apiKey
+            } else {
+                ""
+            }
+        )
+    }
+    var customIsFreeToken by rememberSaveable { mutableStateOf(true) }
+    var showCustomToken by rememberSaveable { mutableStateOf(false) }
+
+    // State for Tab 2 (Preset Providers)
     var selectedPreset by rememberSaveable { mutableStateOf(chatConfig.preset) }
     var endpointUrl by rememberSaveable { mutableStateOf(chatConfig.endpointUrl) }
     var apiKey by rememberSaveable { mutableStateOf(chatConfig.apiKey) }
@@ -1186,8 +1386,8 @@ private fun ChangeModelAndProviderDialog(
             border = BorderStroke(1.dp, semantic.subtleBorder),
             shadowElevation = 12.dp,
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .padding(vertical = 24.dp)
+                .fillMaxWidth(0.95f)
+                .padding(vertical = 20.dp)
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1200,12 +1400,12 @@ private fun ChangeModelAndProviderDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (activeTab == 0) {
-                                "Change AI Model"
-                            } else {
-                                "Add Provider (OpenRouter, Groq, etc.)"
+                            text = when (activeTab) {
+                                0 -> "Select AI Model & Free Tokens"
+                                1 -> "Customize AI Provider & Free Token"
+                                else -> "Preset AI Providers"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = SpaceGroteskFamily,
@@ -1214,7 +1414,7 @@ private fun ChangeModelAndProviderDialog(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Switch free/pro models or configure OpenRouter & custom API keys",
+                            text = "Add any custom AI free token, endpoint URL, or model ID you want",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1227,266 +1427,329 @@ private fun ChangeModelAndProviderDialog(
                     }
                 }
 
-                // Segmented Tab Switcher: [Change Model] | [Add Provider (OpenRouter+)]
+                // 3-Tab Segmented Switcher: [Models] | [+ Custom Token] | [Presets]
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Surface(
-                        color = if (activeTab == 0) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = if (activeTab == 0) null else BorderStroke(1.dp, semantic.subtleBorder),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { activeTab = 0 }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
+                    val tabs = listOf(
+                        Triple(0, "Models (${AiModelCatalog.models.size + customAiProviders.size})", Icons.Filled.AutoAwesome),
+                        Triple(1, "Custom Token", Icons.Filled.Tune),
+                        Triple(2, "Presets", Icons.Filled.Key)
+                    )
+                    tabs.forEach { (tabIdx, tabTitle, tabIcon) ->
+                        val isSelected = activeTab == tabIdx
+                        Surface(
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = if (isSelected) null else BorderStroke(1.dp, semantic.subtleBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { activeTab = tabIdx }
+                                .testTag("provider_dialog_tab_$tabIdx")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.AutoAwesome,
-                                contentDescription = null,
-                                tint = if (activeTab == 0) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Models (${AiModelCatalog.models.size})",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = if (activeTab == 0) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                        }
-                    }
-
-                    Surface(
-                        color = if (activeTab == 1) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = if (activeTab == 1) null else BorderStroke(1.dp, semantic.subtleBorder),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { activeTab = 1 }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Key,
-                                contentDescription = null,
-                                tint = if (activeTab == 1) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Add Provider",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = if (activeTab == 1) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = tabIcon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = tabTitle,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
 
-                if (activeTab == 0) {
-                    // TAB 0: Quick-Select Models List
-                    AiModelCatalog.models.forEach { option ->
-                        val isCurrent = chatConfig.modelName.equals(option.modelId, ignoreCase = true) &&
-                            chatConfig.preset == option.preset
-                        val hasKeyForPreset = option.preset.isBuiltInFree ||
-                            !savedProviderKeys[option.preset.name].isNullOrBlank() ||
-                            (chatConfig.preset == option.preset && chatConfig.apiKey.isNotBlank())
-
+                when (activeTab) {
+                    0 -> {
+                        // TAB 0: Quick-Select Models + User's Saved Custom Free Tokens
                         Surface(
-                            color = if (isCurrent) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            },
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (isCurrent) MaterialTheme.colorScheme.primary else semantic.subtleBorder
-                            ),
+                            border = BorderStroke(1.dp, semantic.subtleBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable {
-                                    selectedPreset = option.preset
-                                    endpointUrl = option.preset.defaultUrl
-                                    modelName = option.modelId
-                                    apiKey = when {
-                                        option.preset.isBuiltInFree -> option.preset.defaultFreeToken
-                                        !savedProviderKeys[option.preset.name].isNullOrBlank() ->
-                                            savedProviderKeys[option.preset.name].orEmpty()
-                                        chatConfig.preset == option.preset -> chatConfig.apiKey
-                                        else -> ""
-                                    }
-                                    onSelectModel(option)
-                                    if (!hasKeyForPreset) {
-                                        activeTab = 1
-                                    }
+                                    editingCustomId = null
+                                    activeTab = 1
                                 }
-                                .testTag("model_option_${option.id}")
+                                .testTag("open_custom_free_token_builder_banner")
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = option.displayName,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Surface(
-                                            color = if (option.preset.isBuiltInFree || hasKeyForPreset) {
-                                                semantic.liveBg
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHigh
-                                            },
-                                            shape = RoundedCornerShape(6.dp)
-                                        ) {
-                                            Text(
-                                                text = if (!option.preset.isBuiltInFree && hasKeyForPreset) {
-                                                    "${option.preset.displayName} • KEY READY"
-                                                } else {
-                                                    option.badge
-                                                },
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = JetBrainsMonoFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 10.sp
-                                                ),
-                                                color = if (option.preset.isBuiltInFree || hasKeyForPreset) {
-                                                    semantic.liveFg
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = option.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (isCurrent) {
-                                    Icon(
-                                        imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // TAB 1: Add Provider (OpenRouter, Groq, DeepSeek, Together AI, Mistral, Gemini, OpenAI, Custom Go)
-                    Text(
-                        text = "1. Select AI Provider:",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                    ) {
-                        ChatPresetProvider.entries.forEach { preset ->
-                            val isSelected = preset == selectedPreset
-                            val hasSavedKey = preset.isBuiltInFree || !savedProviderKeys[preset.name].isNullOrBlank()
-                            Surface(
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                border = if (isSelected) null else BorderStroke(1.dp, semantic.subtleBorder),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        selectedPreset = preset
-                                        endpointUrl = if (preset == ChatPresetProvider.CUSTOM_GO && activeGoServerUrl.isNotBlank()) {
-                                            "$activeGoServerUrl/chat"
-                                        } else {
-                                            preset.defaultUrl
-                                        }
-                                        modelName = preset.defaultModel
-                                        apiKey = when {
-                                            preset.isBuiltInFree -> preset.defaultFreeToken
-                                            !savedProviderKeys[preset.name].isNullOrBlank() ->
-                                                savedProviderKeys[preset.name].orEmpty()
-                                            else -> ""
-                                        }
-                                    }
-                                    .testTag("chat_preset_${preset.name.lowercase()}")
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(
-                                        text = preset.displayName,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Tune,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
                                         }
-                                    )
-                                    if (hasSavedKey) {
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "+ Add Any AI Free Token / Custom Provider",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Customize provider name, free token, endpoint URL & model",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (customAiProviders.isNotEmpty()) {
+                            Text(
+                                text = "YOUR CUSTOM AI & FREE TOKENS (${customAiProviders.size})",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+
+                            customAiProviders.forEach { customEntry ->
+                                val isCurrentCustom = chatConfig.preset == ChatPresetProvider.CUSTOM_AI &&
+                                    chatConfig.customProviderName.equals(customEntry.providerName, ignoreCase = true) &&
+                                    chatConfig.modelName.equals(customEntry.modelId, ignoreCase = true)
+
+                                Surface(
+                                    color = if (isCurrentCustom) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (isCurrentCustom) MaterialTheme.colorScheme.primary else semantic.subtleBorder
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onActivateCustomAiProvider(customEntry) }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${customEntry.providerName} • ${customEntry.modelId.substringAfterLast("/")}",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Surface(
+                                                    color = semantic.liveBg,
+                                                    shape = RoundedCornerShape(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (customEntry.isFreeToken) "CUSTOM FREE" else "CUSTOM KEY",
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontFamily = JetBrainsMonoFamily,
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 10.sp
+                                                        ),
+                                                        color = semantic.liveFg,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "${customEntry.endpointUrl} • ${customEntry.maskedTokenPreview}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = {
+                                                    editingCustomId = customEntry.id
+                                                    customProviderName = customEntry.providerName
+                                                    customModelId = customEntry.modelId
+                                                    customEndpointUrl = customEntry.endpointUrl
+                                                    customApiToken = customEntry.apiToken
+                                                    customIsFreeToken = customEntry.isFreeToken
+                                                    activeTab = 1
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Tune,
+                                                    contentDescription = "Edit custom provider",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { onDeleteCustomAiProvider(customEntry.id) },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.DeleteOutline,
+                                                    contentDescription = "Delete custom provider",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "BUILT-IN FREE & PRESET MODELS",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+
+                        AiModelCatalog.models.forEach { option ->
+                            val isCurrent = chatConfig.customProviderName.isBlank() &&
+                                chatConfig.modelName.equals(option.modelId, ignoreCase = true) &&
+                                chatConfig.preset == option.preset
+                            val hasKeyForPreset = option.preset.isBuiltInFree ||
+                                !savedProviderKeys[option.preset.name].isNullOrBlank() ||
+                                (chatConfig.preset == option.preset && chatConfig.apiKey.isNotBlank())
+
+                            Surface(
+                                color = if (isCurrent) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else semantic.subtleBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        selectedPreset = option.preset
+                                        endpointUrl = option.preset.defaultUrl
+                                        modelName = option.modelId
+                                        apiKey = when {
+                                            option.preset.isBuiltInFree -> option.preset.defaultFreeToken
+                                            !savedProviderKeys[option.preset.name].isNullOrBlank() ->
+                                                savedProviderKeys[option.preset.name].orEmpty()
+                                            chatConfig.preset == option.preset -> chatConfig.apiKey
+                                            else -> ""
+                                        }
+                                        onSelectModel(option)
+                                        if (!hasKeyForPreset) {
+                                            activeTab = 2
+                                        }
+                                    }
+                                    .testTag("model_option_${option.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = option.displayName,
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Surface(
+                                                color = if (option.preset.isBuiltInFree || hasKeyForPreset) {
+                                                    semantic.liveBg
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                                },
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (!option.preset.isBuiltInFree && hasKeyForPreset) {
+                                                        "${option.preset.displayName} • KEY READY"
+                                                    } else {
+                                                        option.badge
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFamily,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 10.sp
+                                                    ),
+                                                    color = if (option.preset.isBuiltInFree || hasKeyForPreset) {
+                                                        semantic.liveFg
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = option.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (isCurrent) {
                                         Icon(
                                             imageVector = Icons.Filled.CheckCircle,
-                                            contentDescription = null,
-                                            tint = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                semantic.liveFg
-                                            },
-                                            modifier = Modifier.size(13.dp)
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -1494,136 +1757,468 @@ private fun ChangeModelAndProviderDialog(
                         }
                     }
 
-                    // Popular Models for the selected Provider (e.g., OpenRouter free models)
-                    if (selectedPreset.popularModels.isNotEmpty()) {
+                    1 -> {
+                        // TAB 1: Custom AI Provider & Free Token Builder
                         Text(
-                            text = "2. Popular Models for ${selectedPreset.displayName}:",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "1. Quick Template (or customize all fields below):",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                         ) {
-                            selectedPreset.popularModels.forEach { popularModel ->
-                                val isModelSelected = modelName.equals(popularModel, ignoreCase = true)
+                            QuickCustomTemplates.forEach { tpl ->
+                                val isMatched = customEndpointUrl.equals(tpl.endpointUrl, ignoreCase = true)
                                 Surface(
-                                    color = if (isModelSelected) {
+                                    color = if (isMatched) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = if (isMatched) null else BorderStroke(1.dp, semantic.subtleBorder),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            customProviderName = tpl.defaultProviderName
+                                            customEndpointUrl = tpl.endpointUrl
+                                            customModelId = tpl.defaultModel
+                                            customIsFreeToken = true
+                                        }
+                                ) {
+                                    Text(
+                                        text = tpl.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isMatched) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isMatched) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        SmartTextField(
+                            value = customProviderName,
+                            onValueChange = { customProviderName = it },
+                            label = "Custom AI Provider Name",
+                            placeholder = "e.g., My OpenRouter Free, HuggingFace, Custom AI",
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            modifier = Modifier.testTag("custom_ai_provider_name_input")
+                        )
+
+                        SmartTextField(
+                            value = customApiToken,
+                            onValueChange = { customApiToken = it },
+                            label = "AI Free Token / API Key (Optional for public URLs)",
+                            placeholder = "Paste any free token (sk-..., gsk_..., hf_..., ghp_...) or leave blank",
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Key,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showCustomToken = !showCustomToken }) {
+                                    Icon(
+                                        imageVector = if (showCustomToken) {
+                                            Icons.Filled.VisibilityOff
+                                        } else {
+                                            Icons.Filled.Visibility
+                                        },
+                                        contentDescription = null
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showCustomToken) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            modifier = Modifier.testTag("custom_ai_token_input")
+                        )
+
+                        SmartTextField(
+                            value = customModelId,
+                            onValueChange = { customModelId = it },
+                            label = "Model ID / Name",
+                            placeholder = "e.g., deepseek/deepseek-r1:free, gpt-4o-mini, qwen-coder",
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Memory,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                            },
+                            modifier = Modifier.testTag("custom_ai_model_input")
+                        )
+
+                        // Quick Free Model ID Suggestions
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            val quickFreeModels = listOf(
+                                "deepseek/deepseek-chat-v3-0324:free",
+                                "deepseek/deepseek-r1:free",
+                                "qwen/qwen-2.5-coder-32b-instruct:free",
+                                "llama-3.3-70b-versatile",
+                                "gpt-4o-mini",
+                                "qwen-coder"
+                            )
+                            quickFreeModels.forEach { suggestedModel ->
+                                Surface(
+                                    color = if (customModelId == suggestedModel) {
                                         MaterialTheme.colorScheme.primaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainer
                                     },
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(
-                                        width = 1.dp,
-                                        color = if (isModelSelected) MaterialTheme.colorScheme.primary else semantic.subtleBorder
-                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, semantic.subtleBorder),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { modelName = popularModel }
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { customModelId = suggestedModel }
                                 ) {
                                     Text(
-                                        text = popularModel,
+                                        text = suggestedModel,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFamily,
-                                            fontWeight = if (isModelSelected) FontWeight.Bold else FontWeight.Normal
+                                            fontSize = 10.sp
                                         ),
-                                        color = if (isModelSelected) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
+                                }
+                            }
+                        }
+
+                        SmartTextField(
+                            value = customEndpointUrl,
+                            onValueChange = { customEndpointUrl = it },
+                            label = "API Endpoint URL (OpenAI / Custom Compatible)",
+                            placeholder = "https://openrouter.ai/api/v1/chat/completions",
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Link,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            modifier = Modifier.testTag("custom_ai_endpoint_input")
+                        )
+
+                        Button(
+                            onClick = {
+                                onSaveCustomAiProvider(
+                                    editingCustomId,
+                                    customProviderName,
+                                    customModelId,
+                                    customEndpointUrl,
+                                    customApiToken,
+                                    customIsFreeToken
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("save_custom_ai_provider_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Save,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (editingCustomId != null) {
+                                    "Update & Activate Custom AI Token"
+                                } else {
+                                    "Save & Activate Custom Free Token"
+                                }
+                            )
+                        }
+
+                        if (customAiProviders.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Saved Custom AI Providers (${customAiProviders.size}):",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            customAiProviders.forEach { saved ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, semantic.subtleBorder),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onActivateCustomAiProvider(saved) }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${saved.providerName} • ${saved.modelId}",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${saved.maskedTokenPreview} • ${saved.endpointUrl}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onDeleteCustomAiProvider(saved.id) },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DeleteOutline,
+                                                contentDescription = "Delete",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    SmartTextField(
-                        value = apiKey,
-                        onValueChange = { apiKey = it },
-                        label = "${selectedPreset.displayName} API Key / Token",
-                        placeholder = selectedPreset.keyHint,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Key,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { showKey = !showKey }) {
-                                Icon(
-                                    imageVector = if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = null
-                                )
-                            }
-                        },
-                        visualTransformation = if (showKey) {
-                            VisualTransformation.None
-                        } else {
-                            PasswordVisualTransformation()
-                        },
-                        modifier = Modifier.testTag("chat_api_key_input")
-                    )
-
-                    SmartTextField(
-                        value = modelName,
-                        onValueChange = { modelName = it },
-                        label = stringResource(R.string.chat_model_label),
-                        placeholder = selectedPreset.defaultModel,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Memory,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                        },
-                        modifier = Modifier.testTag("chat_model_input")
-                    )
-
-                    SmartTextField(
-                        value = endpointUrl,
-                        onValueChange = { endpointUrl = it },
-                        label = stringResource(R.string.chat_endpoint_label),
-                        placeholder = selectedPreset.defaultUrl,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Link,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        modifier = Modifier.testTag("chat_endpoint_url_input")
-                    )
-
-                    Button(
-                        onClick = {
-                            onSaveCustomConfig(
-                                selectedPreset,
-                                endpointUrl,
-                                apiKey,
-                                modelName,
-                                systemPrompt
-                            )
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("save_chat_config_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Save,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                    else -> {
+                        // TAB 2: Preset Providers (OpenRouter, Groq, GitHub Models, HuggingFace, Cerebras, Gemini, DeepSeek, etc.)
+                        Text(
+                            text = "1. Select Preset AI Provider:",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save & Activate ${selectedPreset.displayName}")
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            ChatPresetProvider.entries.forEach { preset ->
+                                val isSelected = preset == selectedPreset
+                                val hasSavedKey = preset.isBuiltInFree || !savedProviderKeys[preset.name].isNullOrBlank()
+                                Surface(
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = if (isSelected) null else BorderStroke(1.dp, semantic.subtleBorder),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            selectedPreset = preset
+                                            endpointUrl = if (preset == ChatPresetProvider.CUSTOM_GO && activeGoServerUrl.isNotBlank()) {
+                                                "$activeGoServerUrl/chat"
+                                            } else {
+                                                preset.defaultUrl
+                                            }
+                                            modelName = preset.defaultModel
+                                            apiKey = when {
+                                                preset.isBuiltInFree -> preset.defaultFreeToken
+                                                !savedProviderKeys[preset.name].isNullOrBlank() ->
+                                                    savedProviderKeys[preset.name].orEmpty()
+                                                else -> ""
+                                            }
+                                        }
+                                        .testTag("chat_preset_${preset.name.lowercase()}")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    ) {
+                                        Text(
+                                            text = preset.displayName,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                        if (hasSavedKey) {
+                                            Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = null,
+                                                tint = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    semantic.liveFg
+                                                },
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (selectedPreset.popularModels.isNotEmpty()) {
+                            Text(
+                                text = "2. Popular Models for ${selectedPreset.displayName}:",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                            ) {
+                                selectedPreset.popularModels.forEach { popularModel ->
+                                    val isModelSelected = modelName.equals(popularModel, ignoreCase = true)
+                                    Surface(
+                                        color = if (isModelSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            width = 1.dp,
+                                            color = if (isModelSelected) MaterialTheme.colorScheme.primary else semantic.subtleBorder
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { modelName = popularModel }
+                                    ) {
+                                        Text(
+                                            text = popularModel,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = if (isModelSelected) FontWeight.Bold else FontWeight.Normal
+                                            ),
+                                            color = if (isModelSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        SmartTextField(
+                            value = apiKey,
+                            onValueChange = { apiKey = it },
+                            label = "${selectedPreset.displayName} API Key / Free Token",
+                            placeholder = selectedPreset.keyHint,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Key,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showKey = !showKey }) {
+                                    Icon(
+                                        imageVector = if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        contentDescription = null
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showKey) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            modifier = Modifier.testTag("chat_api_key_input")
+                        )
+
+                        SmartTextField(
+                            value = modelName,
+                            onValueChange = { modelName = it },
+                            label = stringResource(R.string.chat_model_label),
+                            placeholder = selectedPreset.defaultModel,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Memory,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                            },
+                            modifier = Modifier.testTag("chat_model_input")
+                        )
+
+                        SmartTextField(
+                            value = endpointUrl,
+                            onValueChange = { endpointUrl = it },
+                            label = stringResource(R.string.chat_endpoint_label),
+                            placeholder = selectedPreset.defaultUrl,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Link,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            modifier = Modifier.testTag("chat_endpoint_url_input")
+                        )
+
+                        Button(
+                            onClick = {
+                                onSaveCustomConfig(
+                                    selectedPreset,
+                                    endpointUrl,
+                                    apiKey,
+                                    modelName,
+                                    systemPrompt
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("save_chat_config_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Save,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save & Activate ${selectedPreset.displayName}")
+                        }
                     }
                 }
             }

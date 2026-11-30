@@ -83,6 +83,7 @@ fun DeployGuideScreen(
     ) -> Unit,
     onCopyCode: (label: String) -> Unit,
     onNavigateToServer: () -> Unit,
+    onOpenApiKeySettings: () -> Unit = onNavigateToServer,
     modifier: Modifier = Modifier
 ) {
     val steps = BackendCodeTemplates.deploySteps
@@ -187,7 +188,9 @@ fun DeployGuideScreen(
                     deployResult = uiState.deployResult,
                     onSelectPlatform = onSelectPlatform,
                     onSaveCredentials = onSaveDeployCredentials,
-                    onInitiateDeploy = onInitiateDeploy
+                    onInitiateDeploy = onInitiateDeploy,
+                    onOpenApiKeySettings = onOpenApiKeySettings,
+                    onCopySnippet = onCopyCode
                 )
             }
 

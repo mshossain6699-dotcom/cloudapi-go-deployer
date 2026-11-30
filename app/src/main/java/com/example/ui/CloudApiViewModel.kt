@@ -17,6 +17,7 @@ import com.example.data.model.CloudDeploymentConfig
 import com.example.data.model.CloudProvider
 import com.example.data.model.ConnectionStatus
 import com.example.data.model.ContainerStatus
+import com.example.data.model.CustomAiProviderEntry
 import com.example.data.model.DeployExecutionResult
 import com.example.data.model.DeployPlatform
 import com.example.data.model.GoBackendProject
@@ -68,6 +69,7 @@ data class CloudApiUiState(
     val deployResult: DeployExecutionResult? = null,
     val chatConfig: ChatProviderConfig = ChatProviderConfig(),
     val providerKeys: Map<String, String> = emptyMap(),
+    val customAiProviders: List<CustomAiProviderEntry> = emptyList(),
     val chatMessages: List<ChatMessage> = emptyList(),
     val chatSessions: List<ChatSession> = emptyList(),
     val activeSessionId: String? = null,
@@ -156,6 +158,12 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             preferencesRepository.providerKeysFlow.collect { keys ->
                 _uiState.update { it.copy(providerKeys = keys) }
+            }
+        }
+
+        viewModelScope.launch {
+            preferencesRepository.customAiProvidersFlow.collect { customProviders ->
+                _uiState.update { it.copy(customAiProviders = customProviders) }
             }
         }
 
@@ -624,6 +632,39 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun savePlatformApiKey(platform: DeployPlatform, apiToken: String) {
+        val cleaned = apiToken.trim()
+        if (cleaned.isEmpty()) {
+            _uiState.update {
+                it.copy(feedback = UiFeedback(messageRes = R.string.err_deploy_token_required))
+            }
+            return
+        }
+        viewModelScope.launch {
+            preferencesRepository.savePlatformApiKey(platform, cleaned)
+            _uiState.update {
+                it.copy(
+                    feedback = UiFeedback(
+                        rawMessage = "${platform.displayName} API key securely saved in Settings"
+                    )
+                )
+            }
+        }
+    }
+
+    fun clearPlatformApiKey(platform: DeployPlatform) {
+        viewModelScope.launch {
+            preferencesRepository.clearPlatformApiKey(platform)
+            _uiState.update {
+                it.copy(
+                    feedback = UiFeedback(
+                        rawMessage = "${platform.displayName} API key removed from Settings"
+                    )
+                )
+            }
+        }
+    }
+
     fun saveDeploymentCredentials(
         platform: DeployPlatform,
         apiToken: String,
@@ -710,7 +751,8 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
         endpointUrl: String,
         apiKey: String,
         modelName: String,
-        systemPrompt: String
+        systemPrompt: String,
+        customProviderName: String = ""
     ): Boolean {
         val cleanedUrl = endpointUrl.trim()
         when (apiRepository.validateUrl(cleanedUrl)) {
@@ -735,13 +777,110 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
                 endpointUrl = cleanedUrl,
                 apiKey = apiKey,
                 modelName = modelName,
-                systemPrompt = systemPrompt
+                systemPrompt = systemPrompt,
+                customProviderName = customProviderName
             )
             _uiState.update {
                 it.copy(feedback = UiFeedback(messageRes = R.string.msg_chat_config_saved))
             }
         }
         return true
+    }
+
+    fun saveAndActivateCustomAiProvider(
+        existingId: String?,
+        providerName: String,
+        modelId: String,
+        endpointUrl: String,
+        apiToken: String,
+        isFreeToken: Boolean
+    ): Boolean {
+        val cleanedName = providerName.trim().ifBlank { "My Free AI" }
+        val cleanedModel = modelId.trim().ifBlank { "openai" }
+        val cleanedUrl = endpointUrl.trim()
+
+        when (apiRepository.validateUrl(cleanedUrl)) {
+            is UrlValidationResult.InvalidFormat -> {
+                _uiState.update {
+                    it.copy(feedback = UiFeedback(messageRes = R.string.err_invalid_url))
+                }
+                return false
+            }
+            is UrlValidationResult.CleartextNotAllowed -> {
+                _uiState.update {
+                    it.copy(feedback = UiFeedback(messageRes = R.string.err_cleartext_blocked))
+                }
+                return false
+            }
+            is UrlValidationResult.Valid -> Unit
+        }
+
+        val entry = CustomAiProviderEntry(
+            id = existingId ?: UUID.randomUUID().toString(),
+            providerName = cleanedName,
+            modelId = cleanedModel,
+            endpointUrl = cleanedUrl,
+            apiToken = apiToken.trim(),
+            isFreeToken = isFreeToken
+        )
+
+        viewModelScope.launch {
+            val currentList = _uiState.value.customAiProviders
+            val updatedList = if (existingId != null) {
+                currentList.map { if (it.id == existingId) entry else it }
+            } else {
+                listOf(entry) + currentList
+            }
+            preferencesRepository.saveCustomAiProviders(updatedList)
+            preferencesRepository.saveChatConfig(
+                preset = ChatPresetProvider.CUSTOM_AI,
+                endpointUrl = entry.endpointUrl,
+                apiKey = entry.apiToken,
+                modelName = entry.modelId,
+                systemPrompt = _uiState.value.chatConfig.systemPrompt,
+                customProviderName = entry.providerName
+            )
+            _uiState.update {
+                it.copy(
+                    feedback = UiFeedback(
+                        rawMessage = "Saved & activated ${entry.providerName} (${entry.modelId})"
+                    )
+                )
+            }
+        }
+        return true
+    }
+
+    fun activateCustomAiProvider(entry: CustomAiProviderEntry) {
+        viewModelScope.launch {
+            preferencesRepository.saveChatConfig(
+                preset = ChatPresetProvider.CUSTOM_AI,
+                endpointUrl = entry.endpointUrl,
+                apiKey = entry.apiToken,
+                modelName = entry.modelId,
+                systemPrompt = _uiState.value.chatConfig.systemPrompt,
+                customProviderName = entry.providerName
+            )
+            _uiState.update {
+                it.copy(
+                    feedback = UiFeedback(
+                        rawMessage = "Switched to ${entry.providerName} • ${entry.modelId}"
+                    )
+                )
+            }
+        }
+    }
+
+    fun deleteCustomAiProvider(providerId: String) {
+        viewModelScope.launch {
+            val updated = _uiState.value.customAiProviders.filterNot { it.id == providerId }
+            preferencesRepository.saveCustomAiProviders(updated)
+            _uiState.update {
+                it.copy(
+                    feedback = UiFeedback(rawMessage = "Custom AI provider removed")
+                )
+            }
+        }
     }
 
     fun selectModelOption(option: AiModelOption) {
@@ -759,7 +898,8 @@ class CloudApiViewModel(application: Application) : AndroidViewModel(application
                 endpointUrl = option.preset.defaultUrl,
                 apiKey = nextKey,
                 modelName = option.modelId,
-                systemPrompt = currentCfg.systemPrompt
+                systemPrompt = currentCfg.systemPrompt,
+                customProviderName = ""
             )
             _uiState.update {
                 it.copy(

@@ -258,9 +258,9 @@ fun SmartHeroCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF064E3B),
-                            Color(0xFF047857),
-                            Color(0xFF059669)
+                            Color(0xFF2B303B),
+                            Color(0xFF3E4554),
+                            Color(0xFF525B6E)
                         )
                     )
                 )
@@ -268,7 +268,7 @@ fun SmartHeroCard(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF6EE7B7).copy(alpha = 0.22f),
+                                Color(0xFFE5E7EB).copy(alpha = 0.20f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.92f, size.height * 0.12f),

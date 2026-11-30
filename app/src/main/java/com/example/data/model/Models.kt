@@ -285,6 +285,19 @@ enum class ChatPresetProvider(
             "mistral"
         )
     ),
+    CUSTOM_AI(
+        displayName = "Custom AI / Free Token",
+        defaultUrl = "https://openrouter.ai/api/v1/chat/completions",
+        defaultModel = "deepseek/deepseek-chat-v3-0324:free",
+        keyHint = "Paste any AI Free Token or API Key (or leave blank for public free URL)",
+        popularModels = listOf(
+            "deepseek/deepseek-chat-v3-0324:free",
+            "deepseek/deepseek-r1:free",
+            "qwen/qwen-2.5-coder-32b-instruct:free",
+            "llama-3.3-70b-versatile",
+            "gpt-4o-mini"
+        )
+    ),
     OPENROUTER(
         displayName = "OpenRouter",
         defaultUrl = "https://openrouter.ai/api/v1/chat/completions",
@@ -309,6 +322,40 @@ enum class ChatPresetProvider(
             "deepseek-r1-distill-llama-70b",
             "qwen-2.5-coder-32b",
             "llama-3.1-8b-instant"
+        )
+    ),
+    GITHUB_MODELS(
+        displayName = "GitHub Models",
+        defaultUrl = "https://models.inference.ai.azure.com/chat/completions",
+        defaultModel = "gpt-4o-mini",
+        keyHint = "ghp_... or github_pat_... (Free GitHub Token)",
+        popularModels = listOf(
+            "gpt-4o-mini",
+            "gpt-4o",
+            "DeepSeek-R1",
+            "Llama-3.3-70B-Instruct"
+        )
+    ),
+    HUGGINGFACE(
+        displayName = "HuggingFace",
+        defaultUrl = "https://router.huggingface.co/hf-inference/v1/chat/completions",
+        defaultModel = "Qwen/Qwen2.5-Coder-32B-Instruct",
+        keyHint = "hf_... (huggingface.co/settings/tokens)",
+        popularModels = listOf(
+            "Qwen/Qwen2.5-Coder-32B-Instruct",
+            "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
+            "meta-llama/Llama-3.3-70B-Instruct"
+        )
+    ),
+    CEREBRAS(
+        displayName = "Cerebras Free",
+        defaultUrl = "https://api.cerebras.ai/v1/chat/completions",
+        defaultModel = "llama-3.3-70b",
+        keyHint = "csk-... (cloud.cerebras.ai)",
+        popularModels = listOf(
+            "llama-3.3-70b",
+            "llama3.1-8b",
+            "deepseek-r1-distill-llama-70b"
         )
     ),
     GEMINI(
@@ -372,6 +419,22 @@ enum class ChatPresetProvider(
         keyHint = "Optional Bearer Token",
         popularModels = listOf("go-backend")
     )
+}
+
+data class CustomAiProviderEntry(
+    val id: String,
+    val providerName: String,
+    val modelId: String,
+    val endpointUrl: String,
+    val apiToken: String,
+    val isFreeToken: Boolean = true
+) {
+    val maskedTokenPreview: String
+        get() = when {
+            apiToken.isBlank() -> "No Key (Public Free URL)"
+            apiToken.length <= 8 -> "••••••••"
+            else -> "${apiToken.take(5)}••••${apiToken.takeLast(4)}"
+        }
 }
 
 data class AiModelOption(
@@ -458,6 +521,30 @@ object AiModelCatalog {
             description = "Ultra-fast LPU inference with your free Groq API key"
         ),
         AiModelOption(
+            id = "github_gpt4o_mini",
+            displayName = "GitHub • GPT-4o Mini",
+            badge = "GITHUB FREE",
+            preset = ChatPresetProvider.GITHUB_MODELS,
+            modelId = "gpt-4o-mini",
+            description = "Free GPT-4o Mini using your GitHub Personal Access Token"
+        ),
+        AiModelOption(
+            id = "hf_qwen_coder",
+            displayName = "HuggingFace • Qwen Coder",
+            badge = "HF FREE TOKEN",
+            preset = ChatPresetProvider.HUGGINGFACE,
+            modelId = "Qwen/Qwen2.5-Coder-32B-Instruct",
+            description = "Free HuggingFace Inference token coding model"
+        ),
+        AiModelOption(
+            id = "cerebras_llama_70b",
+            displayName = "Cerebras • Llama 3.3 70B",
+            badge = "CEREBRAS FREE",
+            preset = ChatPresetProvider.CEREBRAS,
+            modelId = "llama-3.3-70b",
+            description = "High-speed free tier inference on Cerebras Cloud"
+        ),
+        AiModelOption(
             id = "gemini_2_5_flash",
             displayName = "Gemini 2.5 Flash",
             badge = "GEMINI KEY",
@@ -523,14 +610,25 @@ data class ChatProviderConfig(
     val endpointUrl: String = ChatPresetProvider.FREE_INSTANT.defaultUrl,
     val apiKey: String = ChatPresetProvider.FREE_INSTANT.defaultFreeToken,
     val modelName: String = ChatPresetProvider.FREE_INSTANT.defaultModel,
+    val customProviderName: String = "",
     val systemPrompt: String = "You are an expert Full-Stack Web Builder and Coding Assistant. When asked to build a web app or UI, output a complete, self-contained HTML5 document with embedded CSS and JavaScript inside an ```html code block so the user can preview it live. When analyzing uploaded code files, provide clear explanations and production-ready code."
 ) {
     val isConfigured: Boolean
         get() = endpointUrl.isNotBlank() &&
-            (preset.isBuiltInFree || preset == ChatPresetProvider.CUSTOM_GO || apiKey.isNotBlank())
+            (preset.isBuiltInFree ||
+                preset == ChatPresetProvider.CUSTOM_GO ||
+                preset == ChatPresetProvider.CUSTOM_AI ||
+                apiKey.isNotBlank())
+
+    val activeProviderDisplayName: String
+        get() = customProviderName.ifBlank { preset.displayName }
 
     val activeModelDisplayName: String
-        get() = AiModelCatalog.labelForModel(modelName, preset)
+        get() = if (customProviderName.isNotBlank()) {
+            "$customProviderName • ${modelName.substringAfterLast("/")}"
+        } else {
+            AiModelCatalog.labelForModel(modelName, preset)
+        }
 }
 
 data class ChatMessage(

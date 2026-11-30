@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.ExpandLess
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Http
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Visibility
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.DeployPlatform
 import com.example.data.model.HttpLogEntry
 import com.example.data.model.ProbeResult
 import com.example.ui.CloudApiUiState
@@ -91,13 +94,25 @@ fun ServerConfigScreen(
     onTestEndpoint: (baseUrl: String, itemsPath: String, authToken: String) -> Unit,
     onClearUrlError: () -> Unit,
     onClearLogs: () -> Unit,
+    onSavePlatformApiKey: (DeployPlatform, String) -> Unit = { _, _ -> },
+    onClearPlatformApiKey: (DeployPlatform) -> Unit = {},
+    onOpenDeployWizard: () -> Unit = {},
+    openApiKeysTabTrigger: Boolean = false,
+    onConsumeApiKeysTabTrigger: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var baseUrl by rememberSaveable { mutableStateOf(uiState.config.baseUrl) }
     var itemsPath by rememberSaveable { mutableStateOf(uiState.config.itemsPath) }
     var authToken by rememberSaveable { mutableStateOf(uiState.config.authToken) }
     var showToken by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Server, 1 = API Keys, 2 = Logs
+
+    LaunchedEffect(openApiKeysTabTrigger) {
+        if (openApiKeysTabTrigger) {
+            selectedTab = 1
+            onConsumeApiKeysTabTrigger()
+        }
+    }
 
     LaunchedEffect(uiState.config.baseUrl, uiState.config.itemsPath, uiState.config.authToken) {
         if (baseUrl.isBlank() && uiState.config.baseUrl.isNotBlank()) {
@@ -112,6 +127,9 @@ fun ServerConfigScreen(
     }
 
     val semantic = LocalSemanticApiColors.current
+    val savedKeyCount = DeployPlatform.entries.count {
+        uiState.deploymentConfig.tokenFor(it).isNotBlank()
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         SmartBrandTopBar(
@@ -120,7 +138,7 @@ fun ServerConfigScreen(
             onToggleTheme = onToggleTheme
         )
 
-        // Sleek Segmented Pill Bar
+        // Sleek 3-Tab Segmented Pill Bar: Server | API Keys | Logs
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
             shape = RoundedCornerShape(16.dp),
@@ -143,9 +161,17 @@ fun ServerConfigScreen(
                         .testTag("server_segment_config")
                 )
                 SmartSegmentTab(
-                    label = "${stringResource(R.string.server_tab_logs)} (${uiState.httpLogs.size})",
+                    label = "API Keys ($savedKeyCount/3)",
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .testTag("server_segment_api_keys")
+                )
+                SmartSegmentTab(
+                    label = "${stringResource(R.string.server_tab_logs)} (${uiState.httpLogs.size})",
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("server_segment_logs")
@@ -355,6 +381,13 @@ fun ServerConfigScreen(
                     }
                 }
             }
+        } else if (selectedTab == 1) {
+            DeployApiKeysVaultTab(
+                uiState = uiState,
+                onSavePlatformApiKey = onSavePlatformApiKey,
+                onClearPlatformApiKey = onClearPlatformApiKey,
+                onOpenDeployWizard = onOpenDeployWizard
+            )
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(
@@ -670,6 +703,220 @@ private fun LogPayloadBlock(label: String, payload: String) {
                     fontSize = 11.sp,
                     lineHeight = 17.sp
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeployApiKeysVaultTab(
+    uiState: CloudApiUiState,
+    onSavePlatformApiKey: (DeployPlatform, String) -> Unit,
+    onClearPlatformApiKey: (DeployPlatform) -> Unit,
+    onOpenDeployWizard: () -> Unit
+) {
+    val semantic = LocalSemanticApiColors.current
+
+    LazyColumn(
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 12.dp,
+            bottom = 124.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item(key = "vault_header") {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        text = "Cloud Deployment API Key Storage",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "Save your Render, Fly.io, and Railway API keys securely on-device. The 4-Step Go Deploy Wizard loads these keys automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    )
+                    Button(
+                        onClick = onOpenDeployWizard,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("vault_open_deploy_wizard_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.RocketLaunch,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open Step-by-Step Go Deploy Wizard")
+                    }
+                }
+            }
+        }
+
+        items(
+            items = DeployPlatform.entries,
+            key = { it.name }
+        ) { platform ->
+            val savedToken = uiState.deploymentConfig.tokenFor(platform)
+            var inputToken by rememberSaveable(platform.name, savedToken) {
+                mutableStateOf(savedToken)
+            }
+            var showKey by rememberSaveable(platform.name) { mutableStateOf(false) }
+            val isSaved = savedToken.isNotBlank()
+            val helperHint = when (platform) {
+                DeployPlatform.RENDER -> "Dashboard → Account Settings → API Keys"
+                DeployPlatform.FLY_IO -> "Run: fly tokens create deploy"
+                DeployPlatform.RAILWAY -> "Account Settings → Tokens → Create Token"
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (isSaved) semantic.liveFg.copy(alpha = 0.4f) else semantic.subtleBorder
+                ),
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_api_key_card_${platform.name.lowercase()}")
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${platform.displayName} API Key",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = helperHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            color = if (isSaved) semantic.liveBg else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            ) {
+                                if (isSaved) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = semantic.liveFg,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (isSaved) "Saved" else "Not Set",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSaved) semantic.liveFg else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    SmartTextField(
+                        value = inputToken,
+                        onValueChange = { inputToken = it },
+                        label = "${platform.displayName} Token",
+                        placeholder = platform.tokenPlaceholder,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Key,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { showKey = !showKey },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    imageVector = if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = stringResource(R.string.server_toggle_token_cd)
+                                )
+                            }
+                        },
+                        visualTransformation = if (showKey) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        modifier = Modifier.testTag("settings_api_key_input_${platform.name.lowercase()}")
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = { onSavePlatformApiKey(platform, inputToken) },
+                            enabled = inputToken.isNotBlank(),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("settings_save_key_${platform.name.lowercase()}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Save,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save Key")
+                        }
+
+                        if (isSaved) {
+                            OutlinedButton(
+                                onClick = {
+                                    inputToken = ""
+                                    onClearPlatformApiKey(platform)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, semantic.deleteFg.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .height(46.dp)
+                                    .testTag("settings_clear_key_${platform.name.lowercase()}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = "Clear key",
+                                    tint = semantic.deleteFg,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
